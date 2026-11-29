@@ -82,14 +82,14 @@
       "parent_name": "Ana Reyes",
       "parentName": "Ana Reyes",
       "parent_phone": "0917-234-5678",
-      "barangay": "Barangay Manguiring",
-      "zone": "Zone 5, Barangay Manguiring",
+      "barangay": "Barangay Manguring",
+      "zone": "Zone 5, Barangay Manguring",
       "height_cm": 75.0,
       "heightCm": 75.0,
       "weight_kg": 9.8,
       "weightKg": 9.8,
       "muac_mm": 128,
-      "muacMm": 128,
+      "muacMm": 142,
       "status": "Normal",
       "hfa_status": "Normal",
       "wfh_status": "Normal",
@@ -103,7 +103,20 @@
       "submittedBy": "Nurse Ana Reyes",
       "last_assessed": "2026-08-22",
       "lastAssessed": "2026-08-22",
-      "notes": "Appropriate growth trajectory in Zone 5. Dewormed on schedule."
+      "notes": "Good progress. Parent/Guardian reports trying the recommended feeding activities.",
+      "birthDate": "2025-08-22",
+      "muacCm": 14.2,
+      "growthRecords": [
+        {
+          "id": "gr-101-1",
+          "recordDate": "2026-08-22",
+          "weightKg": 9.8,
+          "heightCm": 72.0,
+          "muacCm": 14.2,
+          "statusNote": "Normal",
+          "recordedBy": "Nurse Ana Reyes"
+        }
+      ]
     },
     {
       "id": "ch-102",
@@ -116,8 +129,8 @@
       "parent_name": "Maria Santos",
       "parentName": "Maria Santos",
       "parent_phone": "0918-345-6789",
-      "barangay": "Barangay Manguiring",
-      "zone": "Zone 1, Barangay Manguiring",
+      "barangay": "Barangay Manguring",
+      "zone": "Zone 1, Barangay Manguring",
       "height_cm": 72.5,
       "heightCm": 72.5,
       "weight_kg": 9.2,
@@ -137,7 +150,65 @@
       "submittedBy": "Nurse Ana Reyes",
       "last_assessed": "2026-08-20",
       "lastAssessed": "2026-08-20",
-      "notes": "Monitored under supplementary feeding program. Scheduled for 2nd deworming dose."
+      "notes": "Monitored under supplementary feeding program. Scheduled for 2nd deworming dose.",
+      "birthDate": "2025-02-20",
+      "muacCm": 11.8,
+      "growthRecords": [
+        {
+          "id": "gr-6",
+          "recordDate": "2026-08-01",
+          "weightKg": 9.2,
+          "heightCm": 72.5,
+          "muacCm": 11.8,
+          "statusNote": "Improving",
+          "recordedBy": "Nurse Ana Reyes"
+        },
+        {
+          "id": "gr-5",
+          "recordDate": "2026-07-01",
+          "weightKg": 9.0,
+          "heightCm": 72.0,
+          "muacCm": 11.7,
+          "statusNote": "Improving",
+          "recordedBy": "Nurse Ana Reyes"
+        },
+        {
+          "id": "gr-4",
+          "recordDate": "2026-06-01",
+          "weightKg": 8.7,
+          "heightCm": 71.4,
+          "muacCm": 11.6,
+          "statusNote": "Eating well",
+          "recordedBy": "Nurse Ana Reyes"
+        },
+        {
+          "id": "gr-3",
+          "recordDate": "2026-05-01",
+          "weightKg": 8.4,
+          "heightCm": 70.8,
+          "muacCm": 11.5,
+          "statusNote": "Steady",
+          "recordedBy": "Nurse Ana Reyes"
+        },
+        {
+          "id": "gr-2",
+          "recordDate": "2026-04-01",
+          "weightKg": 8.1,
+          "heightCm": 70.1,
+          "muacCm": 11.4,
+          "statusNote": "Baseline",
+          "recordedBy": "Nurse Ana Reyes"
+        },
+        {
+          "id": "gr-1",
+          "recordDate": "2026-03-01",
+          "weightKg": 7.8,
+          "heightCm": 69.5,
+          "muacCm": 11.3,
+          "statusNote": "Enrolled",
+          "recordedBy": "Nurse Ana Reyes"
+        }
+      ]
     },
     {
       "id": "ch-103",
@@ -150,8 +221,8 @@
       "parent_name": "Rose Dela Cruz",
       "parentName": "Rose Dela Cruz",
       "parent_phone": "0919-456-7890",
-      "barangay": "Barangay Manguiring",
-      "zone": "Zone 3, Barangay Manguiring",
+      "barangay": "Barangay Manguring",
+      "zone": "Zone 3, Barangay Manguring",
       "height_cm": 77.0,
       "heightCm": 77.0,
       "weight_kg": 8.8,
@@ -168,10 +239,53 @@
       "submittedBy": "Nurse Ana Reyes",
       "last_assessed": "2026-08-18",
       "lastAssessed": "2026-08-18",
-      "notes": "Monitored for slight weight lag in Zone 3."
+      "notes": "Monitored for slight weight lag in Zone 3.",
+      "birthDate": "2024-08-18",
+      "muacCm": 11.6,
+      "growthRecords": [
+        {
+          "id": "gr-103-1",
+          "recordDate": "2026-08-18",
+          "weightKg": 8.8,
+          "heightCm": 77.0,
+          "muacCm": 11.6,
+          "statusNote": "At risk",
+          "recordedBy": "Nurse Ana Reyes"
+        }
+      ]
     }
   ],
-  "monthly_reports": [],
+  "monthly_reports": [
+    {
+      "id": "rep-2026-08",
+      "report_code": "REP-2026-08",
+      "reportId": "REP-2026-08",
+      "barangay": "Barangay Manguring",
+      "chw_name": "Nurse Ana Reyes",
+      "chwName": "Nurse Ana Reyes",
+      "submitted_date": "2026-08-24",
+      "submittedDate": "2026-08-24",
+      "reportPeriod": "August 2026",
+      "childGroup": "All Zones (1-6)",
+      "total_children": 150,
+      "totalChildren": 150,
+      "stunted_count": 21,
+      "stuntedCount": 21,
+      "wasted_count": 5,
+      "wastedCount": 5,
+      "underweight_count": 19,
+      "underweightCount": 19,
+      "improved_count": 42,
+      "improvedCount": 42,
+      "stunting_rate": "14.0%",
+      "stuntingRate": "14.0%",
+      "stunting_reduction_achieved": "-8.0%",
+      "stuntingReductionAchieved": "-8.0%",
+      "overdueFollowUps": 2,
+      "status": "Verified & Approved",
+      "notes": "August 2026 monthly Operation Timbang summary across Zones 1-6."
+    }
+  ],
   "announcements": [
     {
       "id": "ann-1",
@@ -267,7 +381,8 @@
       "passwordHash": "4af5f7b77138a319e7b07626bd7575c9d9f4e6d7f7f2eb986a03e5c211fea1fa",
       "passwordSalt": "23d101d597def8fe1a94e7dfff70ab4e",
       "passwordAlgo": "pbkdf2-sha256",
-      "passwordIterations": 10000
+      "passwordIterations": 10000,
+      "mustChangePassword": false
     },
     {
       "id": "usr-2",
@@ -283,7 +398,8 @@
       "passwordHash": "c0f6c8acb9dea1e160b658ac598c5859f901fd9ef456cc787347e067c0149739",
       "passwordSalt": "1ae776877c4974642c903ed5ca7cc09c",
       "passwordAlgo": "pbkdf2-sha256",
-      "passwordIterations": 10000
+      "passwordIterations": 10000,
+      "mustChangePassword": false
     },
     {
       "id": "usr-3",
@@ -299,7 +415,8 @@
       "passwordHash": "e72adf19b042097a0cfb7b9105d3f5e5f3cb0c50888ec4277a915411c56bbbbd",
       "passwordSalt": "5d14f1eeb03f0e240ea8e28541c01da9",
       "passwordAlgo": "pbkdf2-sha256",
-      "passwordIterations": 10000
+      "passwordIterations": 10000,
+      "mustChangePassword": false
     },
     {
       "id": "usr-4",
@@ -315,7 +432,8 @@
       "passwordHash": "c05bfd73b7476101bc0c9b74de692973cc8ad82a65a5d7690cd53c3ba7ca1d20",
       "passwordSalt": "2617a6a9f92ae6f0dcfcd97be42bdfa0",
       "passwordAlgo": "pbkdf2-sha256",
-      "passwordIterations": 10000
+      "passwordIterations": 10000,
+      "mustChangePassword": false
     },
     {
       "id": "usr-5",
@@ -331,7 +449,8 @@
       "passwordHash": "131340b15b6beb9f5acf136bd3191d52210484c2cf9db3463286a65768e5ec60",
       "passwordSalt": "026ad7a9703dc5f0efe56c92ef41cfb3",
       "passwordAlgo": "pbkdf2-sha256",
-      "passwordIterations": 10000
+      "passwordIterations": 10000,
+      "mustChangePassword": false
     },
     {
       "id": "usr-6",
@@ -347,7 +466,8 @@
       "passwordHash": "e132a95c1e14af4aa0c17dd2d160ae2a6cec28877901457e8b936d243cc16d65",
       "passwordSalt": "efa8c5e4e9db4f05a82303574e190fe4",
       "passwordAlgo": "pbkdf2-sha256",
-      "passwordIterations": 10000
+      "passwordIterations": 10000,
+      "mustChangePassword": false
     },
     {
       "id": "usr-admin",
@@ -363,7 +483,9 @@
       "passwordHash": "292ec4babf474afaf552a8a31d9cc6912f8de800d2476ab84fba19dd499bb670",
       "passwordSalt": "599522f4209d184d29c96759db22851a",
       "passwordAlgo": "pbkdf2-sha256",
-      "passwordIterations": 10000
+      "passwordIterations": 10000,
+      "isSuperAdmin": true,
+      "mustChangePassword": false
     },
     {
       "id": "usr-1791808851195",
@@ -379,7 +501,8 @@
       "passwordHash": "27afab954835d22f0791ff33a7309e12f5e10dcd2690ae671ee3ed8f1c81c935",
       "passwordSalt": "3995f81746bb49d88dcb993bc0286f88",
       "passwordAlgo": "pbkdf2-sha256",
-      "passwordIterations": 10000
+      "passwordIterations": 10000,
+      "mustChangePassword": false
     },
     {
       "id": "usr-1791859409835",
@@ -395,7 +518,8 @@
       "passwordHash": "ae5609f240fe663007a674177bb8c088988b078ddfcad06c0bc5c2fe8ac8aa95",
       "passwordSalt": "56423b50d6a0482ded9231a9ae1b289a",
       "passwordAlgo": "pbkdf2-sha256",
-      "passwordIterations": 10000
+      "passwordIterations": 10000,
+      "mustChangePassword": false
     },
     {
       "id": "usr-1791867455992",
@@ -416,7 +540,8 @@
       "passwordHash": "d774e836b8824cd44f3f3f524a5c85eebee7dede7f32f70fac5098c399f50842",
       "passwordSalt": "331d3928a066366d5d3d42a944818d7a",
       "passwordAlgo": "pbkdf2-sha256",
-      "passwordIterations": 10000
+      "passwordIterations": 10000,
+      "mustChangePassword": false
     },
     {
       "id": "usr-1792047824592",
@@ -431,7 +556,8 @@
       "passwordHash": "62cddc6697e7b2807de3061ed6c839598cc8338f22a7962d305f62aeefd2a909",
       "passwordSalt": "56235c1b0b2f8806d616f72032055157",
       "passwordAlgo": "pbkdf2-sha256",
-      "passwordIterations": 10000
+      "passwordIterations": 10000,
+      "mustChangePassword": false
     },
     {
       "id": "usr-1792052201194",
@@ -452,7 +578,8 @@
       "passwordHash": "cafa2cc3788ae183f3dc5d7a12b1e8d545dec97b120c18d609eb3cbb2b9118ab",
       "passwordSalt": "7409c0b5400f250125998baeefa7ca82",
       "passwordAlgo": "pbkdf2-sha256",
-      "passwordIterations": 10000
+      "passwordIterations": 10000,
+      "mustChangePassword": false
     },
     {
       "id": "usr-1792628183620",
@@ -468,7 +595,8 @@
       "passwordHash": "79357c1e28c21dc08947e359299ecd247398e1b5dd7f0997cd456b601024bd5a",
       "passwordSalt": "87ae084f4d068fad105436671b36534d",
       "passwordAlgo": "pbkdf2-sha256",
-      "passwordIterations": 10000
+      "passwordIterations": 10000,
+      "mustChangePassword": false
     },
     {
       "id": "usr-1792799105962",
@@ -484,7 +612,8 @@
       "passwordHash": "0f15462c315ec60c8cbf6a26d297692a6a848349a8a6515f3050ace76ef23039",
       "passwordSalt": "890e70345c6ae9454d6d0c387a658457",
       "passwordAlgo": "pbkdf2-sha256",
-      "passwordIterations": 10000
+      "passwordIterations": 10000,
+      "mustChangePassword": false
     }
   ],
   "modules": [
@@ -720,7 +849,215 @@
       ]
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "pgg-1",
+      "parentName": "Maria Santos",
+      "zone": "Zone 1",
+      "barangay": "Barangay Manguring",
+      "childId": "ch-102",
+      "childName": "Liam Santos",
+      "childAgeMonths": 18,
+      "status": "Improving",
+      "actionsTried": 3,
+      "actionsTotal": 5,
+      "lastActive": "Today",
+      "assignedModules": [
+        "mod-malnutrition",
+        "mod-feeding",
+        "mod-meals",
+        "mod-habits"
+      ]
+    },
+    {
+      "id": "pgg-2",
+      "parentName": "Rose Dela Cruz",
+      "zone": "Zone 3",
+      "barangay": "Barangay Manguring",
+      "childId": "ch-103",
+      "childName": "Sofia Dela Cruz",
+      "childAgeMonths": 24,
+      "status": "Critical",
+      "actionsTried": 1,
+      "actionsTotal": 5,
+      "lastActive": "3 days ago",
+      "assignedModules": [
+        "mod-malnutrition",
+        "mod-feeding",
+        "mod-meals"
+      ]
+    },
+    {
+      "id": "pgg-3",
+      "parentName": "Ana Reyes",
+      "zone": "Zone 5",
+      "barangay": "Barangay Manguring",
+      "childId": "ch-101",
+      "childName": "Miguel Reyes",
+      "childAgeMonths": 12,
+      "status": "Improving",
+      "actionsTried": 4,
+      "actionsTotal": 5,
+      "lastActive": "Yesterday",
+      "assignedModules": [
+        "mod-malnutrition",
+        "mod-feeding",
+        "mod-meals"
+      ]
+    },
+    {
+      "id": "pgg-4",
+      "parentName": "Linda Mendoza",
+      "zone": "Zone 1",
+      "barangay": "Barangay Manguring",
+      "childId": "ch-104",
+      "childName": "Isabella",
+      "childAgeMonths": 8,
+      "status": "Stable",
+      "actionsTried": 2,
+      "actionsTotal": 5,
+      "lastActive": "2 days ago",
+      "assignedModules": [
+        "mod-malnutrition",
+        "mod-feeding"
+      ]
+    },
+    {
+      "id": "pgg-5",
+      "parentName": "Grace Tolentino",
+      "zone": "Zone 4",
+      "barangay": "Barangay Manguring",
+      "childId": "ch-105",
+      "childName": "Nathan",
+      "childAgeMonths": 36,
+      "status": "Critical",
+      "actionsTried": 0,
+      "actionsTotal": 5,
+      "lastActive": "5 days ago",
+      "assignedModules": [
+        "mod-malnutrition",
+        "mod-meals"
+      ]
+    },
+    {
+      "id": "pgg-6",
+      "parentName": "Joanna Bautista",
+      "zone": "Zone 3",
+      "barangay": "Barangay Manguring",
+      "childId": "ch-106",
+      "childName": "Ella",
+      "childAgeMonths": 14,
+      "status": "Improving",
+      "actionsTried": 3,
+      "actionsTotal": 5,
+      "lastActive": "Today",
+      "assignedModules": [
+        "mod-feeding",
+        "mod-meals"
+      ]
+    },
+    {
+      "id": "pgg-7",
+      "parentName": "Cristina Vega",
+      "zone": "Zone 5",
+      "barangay": "Barangay Manguring",
+      "childId": "ch-107",
+      "childName": "Leon",
+      "childAgeMonths": 20,
+      "status": "Stable",
+      "actionsTried": 2,
+      "actionsTotal": 5,
+      "lastActive": "Yesterday",
+      "assignedModules": [
+        "mod-meals",
+        "mod-habits"
+      ]
+    }
+  ],
+  "activity_logs": [],
+  "correction_requests": [],
+  "audit_logs": [
+    {
+      "id": "aud-1795981080573",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Dr. Jose Lim (mho) signed in",
+      "createdAt": "2026-11-29T19:38:00.573Z"
+    },
+    {
+      "id": "aud-1795981067624",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Maria Santos (parent) signed in",
+      "createdAt": "2026-11-29T19:37:47.624Z"
+    },
+    {
+      "id": "aud-1795980033960",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Nurse Ana Reyes (chw) signed in",
+      "createdAt": "2026-11-29T19:20:33.960Z"
+    },
+    {
+      "id": "aud-1795975918519",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Maria Santos (parent) signed in",
+      "createdAt": "2026-11-29T18:11:58.519Z"
+    },
+    {
+      "id": "aud-1795975414912",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Dr. Jose Lim (mho) signed in",
+      "createdAt": "2026-11-29T18:03:34.912Z"
+    },
+    {
+      "id": "aud-1795975151639",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Nurse Ana Reyes (chw) signed in",
+      "createdAt": "2026-11-29T17:59:11.639Z"
+    },
+    {
+      "id": "aud-1795975123782",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Dr. Jose Lim (mho) signed in",
+      "createdAt": "2026-11-29T17:58:43.782Z"
+    },
+    {
+      "id": "aud-1795975059505",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Maria Santos (parent) signed in",
+      "createdAt": "2026-11-29T17:57:39.505Z"
+    },
+    {
+      "id": "aud-1795974384564",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Maria Santos (parent) signed in",
+      "createdAt": "2026-11-29T17:46:24.564Z"
+    },
+    {
+      "id": "aud-1795974369194",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Maria Santos (parent) signed in",
+      "createdAt": "2026-11-29T17:46:09.194Z"
+    }
+  ],
   "barangays": [
     {
       "id": "brgy-1",

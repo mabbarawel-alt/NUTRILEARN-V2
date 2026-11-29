@@ -1,0 +1,42 @@
+{
+  "name": "NutriLearn — Child Nutrition Care",
+  "short_name": "NutriLearn",
+  "description": "Community nutrition education, affordable meal planning, and child growth monitoring for Barangay Manguring.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F5F7F5",
+  "theme_color": "#1B5E3F",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["health", "education", "medical"],
+  "shortcuts": [
+    {
+      "name": "Parent Portal",
+      "url": "/login/?role=parent",
+      "description": "Nutrition lessons, meal plans, and Try It at Home"
+    },
+    {
+      "name": "Health Worker Portal",
+      "url": "/login/?role=chw",
+      "description": "Child growth records, groups, and announcements"
+    },
+    {
+      "name": "Administrator Dashboard",
+      "url": "/login/?role=mho",
+      "description": "Municipal nutrition overview and reports"
+    }
+  ]
+}

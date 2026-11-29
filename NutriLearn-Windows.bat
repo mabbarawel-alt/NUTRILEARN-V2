@@ -39,7 +39,7 @@ if defined PYTHON_CMD (
     if %ERRORLEVEL% equ 0 (
         echo [OK] FastAPI Backend runtime ready. Launching full backend on port %PORT%...
         start /B "" "%PYTHON_CMD%" -m uvicorn main:app --port %PORT% >nul 2>&1
-        set TARGET_URL=http://localhost:%PORT%/index.html
+        set TARGET_URL=http://localhost:%PORT%/
     ) else (
         echo [OK] Python runtime detected. Starting local server on port 8089...
         start /B "" "%PYTHON_CMD%" server.py >nul 2>&1

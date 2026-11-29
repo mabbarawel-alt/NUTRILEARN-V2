@@ -34,16 +34,18 @@ with zipfile.ZipFile(apk_path, 'w', zipfile.ZIP_DEFLATED) as apk:
     # META-INF
     apk.writestr('META-INF/MANIFEST.MF', 'Manifest-Version: 1.0\nCreated-By: NutriLearn Packager 1.0\n\n'.encode('utf-8'))
 
-    # Bundle all web application assets into assets/www/
-    for root, dirs, files in os.walk(base_dir):
+    # Bundle the built Next.js static export (or fallback to root assets) into assets/www/
+    out_dir = os.path.join(base_dir, 'frontend', 'out')
+    source_dir = out_dir if os.path.isdir(out_dir) else base_dir
+    for root, dirs, files in os.walk(source_dir):
         # Ignore git, build script itself, and output APK
-        if '.git' in root:
+        if '.git' in root or 'node_modules' in root:
             continue
         for file in files:
             if file in ['NutriLearn.apk', 'build_apk.py', 'NutriLearn-Windows.bat']:
                 continue
             full_path = os.path.join(root, file)
-            rel_path = os.path.relpath(full_path, base_dir)
+            rel_path = os.path.relpath(full_path, source_dir)
             arcname = f"assets/www/{rel_path.replace(os.sep, '/')}"
             apk.write(full_path, arcname=arcname)
             print(f"  Packaged: {arcname}")

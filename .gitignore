@@ -18,3 +18,14 @@ __pycache__/
 video/DJI_0442.MP4
 *.MP4
 !video/1018.mp4
+
+# Next.js build cache & Android build artifacts
+# NOTE: frontend/out/ is intentionally kept tracked because Render's Python runtime
+# serves the pre-built Next.js static export directly via main.py.
+frontend/.next/
+frontend/*.tsbuildinfo
+frontend/android/.gradle/
+frontend/android/build/
+frontend/android/app/build/
+frontend/android/local.properties
+NutriLearn.apk

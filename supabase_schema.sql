@@ -260,6 +260,28 @@ ALTER TABLE public.monthly_reports ADD COLUMN IF NOT EXISTS child_group TEXT;
 ALTER TABLE public.monthly_reports ADD COLUMN IF NOT EXISTS overdue_follow_ups INTEGER DEFAULT 0;
 ALTER TABLE public.monthly_reports ADD COLUMN IF NOT EXISTS submitted_by_user_id TEXT REFERENCES public.users(id) ON DELETE SET NULL;
 
+-- Extended user & announcement columns for RBAC and BHW relay workflow (safe to re-run)
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS display_role TEXT;
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS zone TEXT;
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS location TEXT;
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS relationship TEXT;
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS is_super_admin BOOLEAN DEFAULT FALSE;
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN DEFAULT FALSE;
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS password_iterations INTEGER DEFAULT 10000;
+
+ALTER TABLE public.announcements ADD COLUMN IF NOT EXISTS priority TEXT DEFAULT 'normal';
+ALTER TABLE public.announcements ADD COLUMN IF NOT EXISTS author_name TEXT;
+ALTER TABLE public.announcements ADD COLUMN IF NOT EXISTS author_role TEXT;
+ALTER TABLE public.announcements ADD COLUMN IF NOT EXISTS author_designation TEXT;
+ALTER TABLE public.announcements ADD COLUMN IF NOT EXISTS target_barangays TEXT[];
+ALTER TABLE public.announcements ADD COLUMN IF NOT EXISTS pinned BOOLEAN DEFAULT FALSE;
+ALTER TABLE public.announcements ADD COLUMN IF NOT EXISTS event_time TEXT;
+ALTER TABLE public.announcements ADD COLUMN IF NOT EXISTS location TEXT;
+ALTER TABLE public.announcements ADD COLUMN IF NOT EXISTS relay_by_date TEXT;
+ALTER TABLE public.announcements ADD COLUMN IF NOT EXISTS relayed_by TEXT;
+ALTER TABLE public.announcements ADD COLUMN IF NOT EXISTS relay_note TEXT;
+ALTER TABLE public.announcements ADD COLUMN IF NOT EXISTS relayed_at TEXT;
+
 -- ==============================================================================
 -- ROW LEVEL SECURITY (RLS) POLICIES
 -- ==============================================================================

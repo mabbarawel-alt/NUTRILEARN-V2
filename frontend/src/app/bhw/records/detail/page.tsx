@@ -1,0 +1,230 @@
+'use client';
+
+import React, { Suspense } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { AlertTriangle, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { MobileShell } from '@/components/MobileShell';
+import { useNutri } from '@/lib/store';
+
+function ChildDetailInner() {
+  const searchParams = useSearchParams();
+  const childId = searchParams.get('id') || 'ch-102';
+  const { childrenList, correctionRequests, resolveCorrectionRequest } = useNutri();
+
+  const child = childrenList.find((c) => c.id === childId) || childrenList[0];
+
+  if (!child) {
+    return (
+      <MobileShell role="chw">
+        <Link href="/bhw/records/" style={{ fontSize: 13.5, fontWeight: 600, color: '#1B5E3F' }}>
+          ← Back
+        </Link>
+        <p>Child record not found.</p>
+      </MobileShell>
+    );
+  }
+
+  const initials = child.name
+    .split(' ')
+    .map((w) => w[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
+  const openCorrections = correctionRequests.filter(
+    (r) => r.childId === child.id && r.status === 'Open'
+  );
+
+  const muacCm = child.muacCm ?? (child.muacMm ? +(child.muacMm / 10).toFixed(1) : 0);
+  const muacColorClass =
+    muacCm > 0 && muacCm < 11.5
+      ? 'badge-red'
+      : muacCm >= 11.5 && muacCm < 12.5
+      ? 'badge-amber'
+      : 'badge-green';
+
+  const statusBadge =
+    child.status === 'Normal' || child.status === 'Improved'
+      ? 'badge-green'
+      : child.status === 'Stunted' || child.status === 'Wasted'
+      ? 'badge-red'
+      : 'badge-amber';
+
+  return (
+    <MobileShell role="chw">
+      <Link
+        href="/bhw/records/"
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 4,
+          fontSize: 13.5,
+          fontWeight: 600,
+          color: '#1B5E3F',
+          width: 'fit-content',
+        }}
+      >
+        <ChevronLeft size={16} /> Back
+      </Link>
+
+      <div>
+        <div className="eyebrow">CHILD RECORD</div>
+        <h1 className="page-title">{child.name}</h1>
+        <p className="page-subtitle">
+          {child.parentName} · {child.zone.split(',')[0]} · {child.ageMonths} months
+        </p>
+      </div>
+
+      <div className="desktop-split-even">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {/* Summary Card */}
+          <div className="card card-pad">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: '9999px',
+                    background: '#F0F4F1',
+                    color: '#1B5E3F',
+                    fontWeight: 700,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {initials}
+                </div>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 15 }}>{child.name}</div>
+                  <div style={{ fontSize: 12, color: '#6C7D73' }}>
+                    {child.parentName} · {child.zone.split(',')[0]} · {child.ageMonths} months
+                  </div>
+                </div>
+              </div>
+              <span className={`badge ${statusBadge}`}>{child.status}</span>
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginTop: 12,
+                paddingTop: 10,
+                borderTop: '1px solid #EEF3EF',
+              }}
+            >
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 14.5 }}>
+                  {child.weightKg ? `${child.weightKg.toFixed(1)} kg` : 'Not recorded'}
+                </div>
+                <div style={{ fontSize: 12, color: '#6C7D73' }}>{child.lastAssessed}</div>
+              </div>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12.5, fontWeight: 600, color: '#1B5E3F' }}>
+                {child.heightCm ? `${child.heightCm} cm` : ''} <ChevronRight size={14} />
+              </span>
+            </div>
+          </div>
+
+          <Link
+            href={`/bhw/records/new/?childId=${encodeURIComponent(child.id)}`}
+            className="btn btn-primary btn-full"
+          >
+            <Plus size={16} /> Log new measurement
+          </Link>
+
+          {/* Open Data Correction Requests */}
+          {openCorrections.map((cr) => (
+            <div key={cr.id} className="callout-warm" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 13.5 }}>
+                <AlertTriangle size={15} /> Correction requested by {cr.requestedBy}
+              </div>
+              <p style={{ fontSize: 13 }}>{cr.message}</p>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => resolveCorrectionRequest(cr.id)}
+              >
+                Mark resolved
+              </button>
+            </div>
+          ))}
+
+          {/* Anthropometric & Deworming Breakdown */}
+          <div className="card card-pad" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ fontWeight: 700, fontSize: 14.5 }}>WHO Growth &amp; Health Profile</div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, fontSize: 13 }}>
+              <div>
+                <div style={{ fontSize: 11.5, color: '#6C7D73' }}>Height-for-Age</div>
+                <div style={{ fontWeight: 700 }}>{child.hfaStatus || 'Normal'} ({child.heightCm} cm)</div>
+              </div>
+              <div>
+                <div style={{ fontSize: 11.5, color: '#6C7D73' }}>Weight-for-Age</div>
+                <div style={{ fontWeight: 700 }}>{child.wfaStatus || 'Normal'} ({child.weightKg} kg)</div>
+              </div>
+              <div>
+                <div style={{ fontSize: 11.5, color: '#6C7D73' }}>MUAC Band</div>
+                <div>
+                  <span className={`badge ${muacColorClass}`}>
+                    {muacCm ? `${muacCm} cm (${child.muacStatus || 'Normal'})` : 'Not measured'}
+                  </span>
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: 11.5, color: '#6C7D73' }}>Deworming</div>
+                <div style={{ fontWeight: 700 }}>{child.dewormingStatus}</div>
+              </div>
+            </div>
+            {child.notes && (
+              <div style={{ fontSize: 12.5, color: '#4E5F55', paddingTop: 8, borderTop: '1px solid #EEF3EF' }}>
+                <strong>Notes:</strong> {child.notes}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Growth History */}
+        <div className="card card-pad">
+        <div style={{ fontWeight: 700, fontSize: 14.5, marginBottom: 8 }}>Measurement history</div>
+        {(!child.growthRecords || child.growthRecords.length === 0) ? (
+          <p style={{ fontSize: 13, color: '#6C7D73' }}>No historical measurements yet.</p>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {child.growthRecords.map((gr) => (
+              <div
+                key={gr.id}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  padding: '8px 0',
+                  borderBottom: '1px solid #EEF3EF',
+                  fontSize: 13,
+                }}
+              >
+                <div>
+                  <div style={{ fontWeight: 700 }}>{gr.weightKg.toFixed(1)} kg · {gr.heightCm} cm</div>
+                  <div style={{ fontSize: 11.5, color: '#6C7D73' }}>
+                    {gr.recordDate} {gr.recordedBy ? `· ${gr.recordedBy}` : ''}
+                  </div>
+                </div>
+                {gr.statusNote && <span className="badge badge-neutral">{gr.statusNote}</span>}
+              </div>
+            ))}
+          </div>
+        )}
+        </div>
+      </div>
+    </MobileShell>
+  );
+}
+
+export default function BhwChildDetailPage() {
+  return (
+    <Suspense fallback={<div style={{ padding: 32, textAlign: 'center' }}>Loading child record...</div>}>
+      <ChildDetailInner />
+    </Suspense>
+  );
+}

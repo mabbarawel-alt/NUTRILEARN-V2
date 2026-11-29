@@ -1,0 +1,168 @@
+'use client';
+
+import React, { useState } from 'react';
+import Link from 'next/link';
+import { ChevronRight, Plus, Search } from 'lucide-react';
+import { MobileShell } from '@/components/MobileShell';
+import { useNutri } from '@/lib/store';
+
+export default function BhwChildRecordsPage() {
+  const { childrenList } = useNutri();
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<'All' | 'Normal' | 'At Risk' | 'Stunted'>('All');
+
+  const filtered = childrenList.filter((c) => {
+    if (filter !== 'All' && c.status !== filter) return false;
+    if (search.trim()) {
+      const q = search.trim().toLowerCase();
+      return (
+        c.name.toLowerCase().includes(q) ||
+        c.parentName.toLowerCase().includes(q) ||
+        c.zone.toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+
+  return (
+    <MobileShell role="chw">
+      <div className="desktop-row-header">
+        <div>
+          <h1 className="page-title">Child records</h1>
+          <p className="page-subtitle">
+            {childrenList.length} records submitted. Saved records are visible to the Administrator.
+          </p>
+        </div>
+
+        <Link href="/bhw/records/new/" className="btn btn-primary">
+          <Plus size={17} /> New record
+        </Link>
+      </div>
+
+      {/* Search */}
+      <div style={{ position: 'relative' }}>
+        <Search
+          size={16}
+          color="#6C7D73"
+          style={{ position: 'absolute', left: 13, top: '50%', transform: 'translateY(-50%)' }}
+        />
+        <input
+          type="text"
+          className="input"
+          style={{ paddingLeft: 38 }}
+          placeholder="Search by name or zone"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+
+      {/* Filter Pills */}
+      <div className="pill-tabs">
+        {(['All', 'Normal', 'At Risk', 'Stunted'] as const).map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            className={`pill-tab ${filter === tab ? 'active' : ''}`}
+            onClick={() => setFilter(tab)}
+          >
+            {tab === 'At Risk' ? 'At risk' : tab}
+          </button>
+        ))}
+      </div>
+
+      <div className="desktop-grid-2">
+        {filtered.map((child) => {
+          const initials = child.name
+            .split(' ')
+            .map((w) => w[0])
+            .join('')
+            .slice(0, 2)
+            .toUpperCase();
+          const badgeClass =
+            child.status === 'Normal' || child.status === 'Improved'
+              ? 'badge-green'
+              : child.status === 'Stunted' || child.status === 'Wasted'
+              ? 'badge-red'
+              : 'badge-amber';
+          const shortZone = child.zone.split(',')[0].trim();
+          const ageLabel =
+            child.ageMonths >= 24
+              ? `${Math.floor(child.ageMonths / 12)} years`
+              : child.ageMonths === 12
+              ? '1 year'
+              : `${child.ageMonths} months`;
+          const dateLabel = child.lastAssessed
+            ? new Date(child.lastAssessed + 'T00:00:00').toLocaleDateString('en-US', {
+                month: 'short',
+                day: 'numeric',
+              })
+            : 'Aug 20';
+
+          return (
+            <div key={child.id} className="card card-pad">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: '9999px',
+                      background: '#F0F4F1',
+                      color: '#1B5E3F',
+                      fontWeight: 700,
+                      fontSize: 12.5,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {initials}
+                  </div>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 15 }}>{child.name}</div>
+                    <div style={{ fontSize: 12, color: '#6C7D73' }}>
+                      {child.parentName} · {shortZone} · {ageLabel}
+                    </div>
+                  </div>
+                </div>
+                <span className={`badge ${badgeClass}`}>{child.status}</span>
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  marginTop: 12,
+                  paddingTop: 10,
+                  borderTop: '1px solid #EEF3EF',
+                }}
+              >
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>
+                    {child.weightKg ? `${child.weightKg.toFixed(1)} kg` : 'Not weighed'}
+                  </div>
+                  <div style={{ fontSize: 11.5, color: '#6C7D73' }}>{dateLabel}</div>
+                </div>
+                <Link
+                  href={`/bhw/records/detail/?id=${encodeURIComponent(child.id)}`}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    fontSize: 13,
+                    fontWeight: 700,
+                    color: '#17231C',
+                  }}
+                >
+                  View record <ChevronRight size={14} />
+                </Link>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </MobileShell>
+  );
+}
