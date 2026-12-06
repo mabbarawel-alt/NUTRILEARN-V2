@@ -23,10 +23,10 @@ function PublishModuleInner() {
 
   return (
     <AdminShell>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
         <div>
           <div className="eyebrow">ADMINISTRATOR</div>
-          <h1 className="page-title" style={{ fontSize: 30 }}>
+          <h1 className="page-title">
             Publish module
           </h1>
           <p className="page-subtitle">Review the module before releasing it to enrolled users.</p>
@@ -37,7 +37,7 @@ function PublishModuleInner() {
         </Link>
       </div>
 
-      <div className="card card-pad-lg" style={{ maxWidth: 520 }}>
+      <div className="card card-pad-lg" style={{ width: '100%', maxWidth: 520 }}>
         <div style={{ fontWeight: 700, fontSize: 17 }}>Confirm publication</div>
         {target && (
           <div style={{ fontSize: 14, fontWeight: 600, color: '#1B5E3F', marginTop: 6 }}>

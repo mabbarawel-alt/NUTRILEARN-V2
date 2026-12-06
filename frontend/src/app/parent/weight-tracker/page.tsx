@@ -13,21 +13,38 @@ export default function ParentWeightTrackerPage() {
       c.parentUserId === currentUser?.id ||
       c.parentName.toLowerCase() === (currentUser?.name || '').toLowerCase()
   );
-  const availableChildren = myChildren.length > 0 ? myChildren : [childrenList[1] || childrenList[0]];
+  const availableChildren = myChildren;
   const [selectedId, setSelectedId] = useState(availableChildren[0]?.id || '');
 
   const child =
     availableChildren.find((c) => c.id === selectedId) || availableChildren[0];
 
-  const records = (child?.growthRecords && child.growthRecords.length > 0
+  if (!child) {
+    return (
+      <MobileShell role="parent">
+        <div>
+          <h1 className="page-title">Weight tracker</h1>
+          <p className="page-subtitle">Follow your child&apos;s growth over time.</p>
+        </div>
+        <div className="card card-pad-lg" style={{ textAlign: 'center', padding: 28 }}>
+          <div style={{ fontWeight: 700, fontSize: 16 }}>No child record linked yet</div>
+          <p style={{ fontSize: 13, color: '#6C7D73', marginTop: 6 }}>
+            Once your Barangay Health Worker logs measurements for your child, their growth chart and history will appear here.
+          </p>
+        </div>
+      </MobileShell>
+    );
+  }
+
+  const records = (child.growthRecords && child.growthRecords.length > 0
     ? [...child.growthRecords]
     : [
         {
           id: 'fallback-1',
-          recordDate: child?.lastAssessed || '2026-08-20',
-          weightKg: child?.weightKg || 9.2,
-          heightCm: child?.heightCm || 72.5,
-          statusNote: child?.status || 'Recorded',
+          recordDate: child.lastAssessed || '2026-08-20',
+          weightKg: child.weightKg || 0,
+          heightCm: child.heightCm || 0,
+          statusNote: child.status || 'Recorded',
         },
       ]
   ).sort((a, b) => b.recordDate.localeCompare(a.recordDate));

@@ -5,6 +5,8 @@ import {
   ActivityLog,
   Announcement,
   AuditLog,
+  Barangay,
+  CaseLifecycleStatus,
   Child,
   CorrectionRequest,
   MonthlyReport,
@@ -16,6 +18,7 @@ import {
 import {
   SEED_ACTIVITY_LOGS,
   SEED_ANNOUNCEMENTS,
+  SEED_BARANGAYS,
   SEED_CHILDREN,
   SEED_MODULES,
   SEED_PARENT_GROUPS,
@@ -25,6 +28,7 @@ import {
 } from './seedData';
 import { hashPassword, verifyPassword } from './security';
 import { nutriApi } from './apiClient';
+import { normalizeBarangayName, sameBarangay } from './barangayUtils';
 
 const STORAGE_KEYS = {
   session: 'nutrilearn_session_user_v3',
@@ -38,6 +42,7 @@ const STORAGE_KEYS = {
   corrections: 'nutrilearn_corrections_v3',
   auditLogs: 'nutrilearn_audit_logs_v3',
   lessonProgress: 'nutrilearn_lesson_progress_v3',
+  barangays: 'nutrilearn_barangays_v3',
 };
 
 const INACTIVITY_LIMIT_MS = 30 * 60 * 1000;
@@ -56,6 +61,7 @@ interface NutriContextValue {
   hydrated: boolean;
   currentUser: User | null;
   users: User[];
+  barangays: Barangay[];
   childrenList: Child[];
   parentGroups: ParentGroupFamily[];
   modules: NutritionModule[];
@@ -76,6 +82,7 @@ interface NutriContextValue {
   registerAccount: (payload: {
     role?: UserRole;
     fullName: string;
+    barangay?: string;
     zone: string;
     email: string;
     password: string;
@@ -85,15 +92,32 @@ interface NutriContextValue {
   completePasswordChange: (newPassword: string) => Promise<{ ok: boolean; error?: string; role?: UserRole }>;
   saveChildRecord: (child: Child, isNew: boolean) => Promise<void>;
   saveParentGroup: (group: ParentGroupFamily) => void;
+  markChildRecovered: (childId: string, closingNote: string) => Promise<void>;
+  reactivateChildCase: (childId: string) => Promise<void>;
+  transferFamily: (params: {
+    parentName: string;
+    parentUserId?: string;
+    fromBarangay: string;
+    mode: 'barangay' | 'moved_out';
+    toBarangay?: string;
+    toZone?: string;
+    note?: string;
+    deactivateAccount?: boolean;
+  }) => Promise<void>;
   toggleModuleLessonComplete: (moduleId: string, lessonTitle: string) => void;
   markModuleCompleted: (moduleId: string) => void;
   logTryAtHome: (entry: Omit<ActivityLog, 'id' | 'completedAt' | 'completionDate' | 'status'> & { id?: string }) => Promise<void>;
   evaluateActivityLog: (logId: string, feedback: string) => Promise<void>;
   relayAnnouncement: (annId: string, relayNote: string) => Promise<void>;
   createAnnouncement: (ann: Omit<Announcement, 'id' | 'createdAt' | 'status' | 'authorName'>) => Promise<void>;
+  updateAnnouncement: (annId: string, updates: Partial<Omit<Announcement, 'id' | 'createdAt'>>) => Promise<void>;
   saveUserAccount: (user: Partial<User> & { password?: string }, isNew: boolean) => Promise<void>;
   toggleUserStatus: (userId: string) => Promise<void>;
   resetUserPassword: (userId: string, newPassword?: string) => Promise<void>;
+  deleteUserAccount: (userId: string) => Promise<void>;
+  addBarangay: (name: string, municipality: string, zoneCount: number) => Promise<{ ok: boolean; error?: string }>;
+  updateBarangay: (id: string, name: string, municipality: string, zoneCount: number) => Promise<{ ok: boolean; error?: string }>;
+  deleteBarangay: (id: string) => Promise<void>;
   saveModule: (mod: NutritionModule, isNew: boolean) => Promise<void>;
   publishModule: (modId: string) => Promise<void>;
   submitFieldReport: (report: Omit<MonthlyReport, 'id' | 'reportId' | 'status'>) => Promise<void>;
@@ -149,8 +173,8 @@ function normalizeServerChild(raw: Record<string, unknown>): Child {
     weightKg: Number(raw.weightKg ?? raw.weight_kg ?? 0),
     muacCm,
     muacMm,
-    status: (raw.status as Child['status']) || 'Normal',
-    hfaStatus: String(raw.hfaStatus || raw.hfa_status || 'Normal'),
+    status: (String(raw.status) === 'Stunted' ? 'At Risk' : (raw.status as Child['status'])) || 'Normal',
+    hfaStatus: String(raw.hfaStatus || raw.hfa_status || 'Normal') === 'Stunted' ? 'Normal' : String(raw.hfaStatus || raw.hfa_status || 'Normal'),
     wfaStatus: String(raw.wfaStatus || raw.wfa_status || 'Normal'),
     wfhStatus: String(raw.wfhStatus || raw.wfh_status || 'Normal'),
     muacStatus: String(raw.muacStatus || raw.muac_status || 'Normal'),
@@ -162,6 +186,11 @@ function normalizeServerChild(raw: Record<string, unknown>): Child {
     lastAssessed: String(raw.lastAssessed || raw.last_assessed || '2026-08-22'),
     nextFollowUpDate: raw.nextFollowUpDate ? String(raw.nextFollowUpDate) : undefined,
     notes: String(raw.notes || ''),
+    caseStatus: ((raw.caseStatus || raw.case_status || 'Active') as CaseLifecycleStatus),
+    caseClosedDate: raw.caseClosedDate ? String(raw.caseClosedDate) : raw.case_closed_date ? String(raw.case_closed_date) : undefined,
+    caseCloseNote: raw.caseCloseNote ? String(raw.caseCloseNote) : raw.case_close_note ? String(raw.case_close_note) : undefined,
+    transferredFrom: raw.transferredFrom ? String(raw.transferredFrom) : raw.transferred_from ? String(raw.transferred_from) : undefined,
+    transferredAt: raw.transferredAt ? String(raw.transferredAt) : raw.transferred_at ? String(raw.transferred_at) : undefined,
     growthRecords: Array.isArray(raw.growthRecords) ? raw.growthRecords : [],
     dewormingRecords: Array.isArray(raw.dewormingRecords) ? raw.dewormingRecords : [],
     followUps: Array.isArray(raw.followUps) ? raw.followUps : [],
@@ -170,10 +199,76 @@ function normalizeServerChild(raw: Record<string, unknown>): Child {
   };
 }
 
+const REMOVED_DEMO_PARENT_NAMES = new Set([
+  'ana reyes',
+  'grace tolentino',
+  'cristina vega',
+  'rose dela cruz',
+  'linda mendoza',
+  'joanna bautista',
+]);
+const REMOVED_DEMO_USER_IDS = new Set(['usr-4', 'usr-6']);
+const REMOVED_DEMO_CHILD_IDS = new Set(['ch-101', 'ch-103', 'ch-104', 'ch-105', 'ch-106', 'ch-107']);
+const REMOVED_DEMO_GROUP_IDS = new Set(['pgg-2', 'pgg-3', 'pgg-4', 'pgg-5', 'pgg-6', 'pgg-7']);
+
+function sanitizeUsersList(list: User[]): User[] {
+  return list.filter((u) => {
+    if (u.role !== 'parent') return true;
+    const normName = (u.name || '').trim().toLowerCase();
+    return !REMOVED_DEMO_USER_IDS.has(u.id) && !REMOVED_DEMO_PARENT_NAMES.has(normName);
+  });
+}
+
+function sanitizeChildrenList(list: Child[]): Child[] {
+  return list
+    .filter((c) => {
+      const normParent = (c.parentName || '').trim().toLowerCase();
+      return !REMOVED_DEMO_CHILD_IDS.has(c.id) && !REMOVED_DEMO_PARENT_NAMES.has(normParent);
+    })
+    .map((c) =>
+      String(c.status) === 'Stunted' || String(c.hfaStatus) === 'Stunted'
+        ? { ...c, status: String(c.status) === 'Stunted' ? 'At Risk' : c.status, hfaStatus: 'Normal' }
+        : c
+    );
+}
+
+function sanitizeParentGroupsList(list: ParentGroupFamily[]): ParentGroupFamily[] {
+  return list.filter((g) => {
+    const normParent = (g.parentName || '').trim().toLowerCase();
+    if (REMOVED_DEMO_GROUP_IDS.has(g.id) || REMOVED_DEMO_PARENT_NAMES.has(normParent)) {
+      return false;
+    }
+    if (g.childId && REMOVED_DEMO_CHILD_IDS.has(g.childId)) {
+      return false;
+    }
+    return true;
+  });
+}
+
+function sanitizeModulesList(list: NutritionModule[]): NutritionModule[] {
+  return list.map((m) => {
+    if (m.id === 'mod-stunting-2026') {
+      return SEED_MODULES.find((s) => s.id === 'mod-iycf-2026') || m;
+    }
+    if (/stunt/i.test(m.title) || /stunt/i.test(m.description) || m.lessons.some((l) => /stunt/i.test(l.title) || /stunt/i.test(l.content))) {
+      return SEED_MODULES.find((s) => s.id === m.id) || m;
+    }
+    return m;
+  });
+}
+
+function sanitizeAnnouncementsList(list: Announcement[]): Announcement[] {
+  return list.map((a) => ({
+    ...a,
+    content: (a.content || '').replace(/at risk or stunted/gi, 'at risk or underweight'),
+  }));
+}
+
 export function NutriProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [users, setUsers] = useState<User[]>(SEED_USERS);
+  const [barangays, setBarangays] = useState<Barangay[]>(SEED_BARANGAYS);
   const [childrenList, setChildrenList] = useState<Child[]>(SEED_CHILDREN);
   const [parentGroups, setParentGroups] = useState<ParentGroupFamily[]>(SEED_PARENT_GROUPS);
   const [modules, setModules] = useState<NutritionModule[]>(SEED_MODULES);
@@ -184,7 +279,7 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [lessonProgress, setLessonProgress] = useState<Record<string, string[]>>({
     'mod-malnutrition': [
-      'Stunting vs Wasting: Understanding Growth Failure',
+      'Wasting vs Underweight: Understanding Growth Failure',
       'The First 1,000 Days Window',
       'Micronutrient Deficiencies',
       'Reading Child Growth Charts',
@@ -223,16 +318,26 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
     }
     setCurrentUser(storedSession);
 
-    const storedUsers = readStorage<User[]>(STORAGE_KEYS.users, SEED_USERS).map((u) =>
-      u.id === 'usr-admin' || u.email.toLowerCase() === 'mho@nutrilearn.ph'
-        ? { ...u, isSuperAdmin: true, mustChangePassword: false }
-        : u
+    const storedUsers = sanitizeUsersList(
+      readStorage<User[]>(STORAGE_KEYS.users, SEED_USERS).map((u) =>
+        u.id === 'usr-admin' || u.email.toLowerCase() === 'mho@nutrilearn.ph'
+          ? { ...u, isSuperAdmin: true, mustChangePassword: false }
+          : u
+      )
     );
+    writeStorage(STORAGE_KEYS.users, storedUsers);
     setUsers(storedUsers);
-    setChildrenList(readStorage<Child[]>(STORAGE_KEYS.children, SEED_CHILDREN));
-    setParentGroups(readStorage<ParentGroupFamily[]>(STORAGE_KEYS.groups, SEED_PARENT_GROUPS));
-    setModules(readStorage<NutritionModule[]>(STORAGE_KEYS.modules, SEED_MODULES));
-    setAnnouncements(readStorage<Announcement[]>(STORAGE_KEYS.announcements, SEED_ANNOUNCEMENTS));
+    setBarangays(readStorage<Barangay[]>(STORAGE_KEYS.barangays, SEED_BARANGAYS));
+    const storedChildren = sanitizeChildrenList(readStorage<Child[]>(STORAGE_KEYS.children, SEED_CHILDREN));
+    writeStorage(STORAGE_KEYS.children, storedChildren);
+    setChildrenList(storedChildren);
+    const storedGroups = sanitizeParentGroupsList(
+      readStorage<ParentGroupFamily[]>(STORAGE_KEYS.groups, SEED_PARENT_GROUPS)
+    );
+    writeStorage(STORAGE_KEYS.groups, storedGroups);
+    setParentGroups(storedGroups);
+    setModules(sanitizeModulesList(readStorage<NutritionModule[]>(STORAGE_KEYS.modules, SEED_MODULES)));
+    setAnnouncements(sanitizeAnnouncementsList(readStorage<Announcement[]>(STORAGE_KEYS.announcements, SEED_ANNOUNCEMENTS)));
     setReports(readStorage<MonthlyReport[]>(STORAGE_KEYS.reports, SEED_REPORTS));
     setActivityLogs(readStorage<ActivityLog[]>(STORAGE_KEYS.activityLogs, SEED_ACTIVITY_LOGS));
     setCorrectionRequests(readStorage<CorrectionRequest[]>(STORAGE_KEYS.corrections, []));
@@ -249,7 +354,10 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
     setHydrated(true);
 
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(() => {});
+      navigator.serviceWorker
+        .register('/sw.js', { updateViaCache: 'none' })
+        .then((reg) => reg.update().catch(() => {}))
+        .catch(() => {});
     }
 
     const onBeforeInstall = (e: Event) => {
@@ -281,7 +389,7 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       const healthy = await nutriApi.checkHealth();
       if (!healthy) return;
-      const [srvUsers, srvChildren, srvAnns, srvReports, srvCorrections, srvAudit, srvModules, srvActivityLogs] =
+      const [srvUsers, srvChildren, srvAnns, srvReports, srvCorrections, srvAudit, srvModules, srvActivityLogs, srvBarangays, srvGroups] =
         await Promise.all([
           nutriApi.getJson<User[]>('/users'),
           nutriApi.getJson<Record<string, unknown>[]>('/children'),
@@ -291,6 +399,8 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
           nutriApi.getJson<AuditLog[]>('/audit-logs'),
           nutriApi.getJson<NutritionModule[]>('/modules'),
           nutriApi.getJson<ActivityLog[]>('/activity-logs'),
+          nutriApi.getJson<Barangay[]>('/barangays'),
+          nutriApi.getJson<ParentGroupFamily[]>('/groups'),
         ]);
       if (Array.isArray(srvUsers) && srvUsers.length > 0) {
         setUsers((prev) => {
@@ -323,18 +433,20 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
               merged.push(lu);
             }
           }
-          writeStorage(STORAGE_KEYS.users, merged);
-          return merged;
+          const sanitizedMerged = sanitizeUsersList(merged);
+          writeStorage(STORAGE_KEYS.users, sanitizedMerged);
+          return sanitizedMerged;
         });
       }
       if (Array.isArray(srvChildren) && srvChildren.length > 0) {
-        const normalized = srvChildren.map(normalizeServerChild);
+        const normalized = sanitizeChildrenList(srvChildren.map(normalizeServerChild));
         setChildrenList(normalized);
         writeStorage(STORAGE_KEYS.children, normalized);
       }
       if (Array.isArray(srvAnns) && srvAnns.length > 0) {
-        setAnnouncements(srvAnns);
-        writeStorage(STORAGE_KEYS.announcements, srvAnns);
+        const cleanedAnns = sanitizeAnnouncementsList(srvAnns);
+        setAnnouncements(cleanedAnns);
+        writeStorage(STORAGE_KEYS.announcements, cleanedAnns);
       }
       if (Array.isArray(srvReports) && srvReports.length > 0) {
         setReports(srvReports);
@@ -349,12 +461,28 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
         writeStorage(STORAGE_KEYS.auditLogs, srvAudit);
       }
       if (Array.isArray(srvModules) && srvModules.length > 0) {
-        setModules(srvModules);
-        writeStorage(STORAGE_KEYS.modules, srvModules);
+        const cleanedMods = sanitizeModulesList(srvModules);
+        setModules(cleanedMods);
+        writeStorage(STORAGE_KEYS.modules, cleanedMods);
       }
       if (Array.isArray(srvActivityLogs) && srvActivityLogs.length > 0) {
         setActivityLogs(srvActivityLogs);
         writeStorage(STORAGE_KEYS.activityLogs, srvActivityLogs);
+      }
+      if (Array.isArray(srvBarangays) && srvBarangays.length > 0) {
+        const normalizedBrgys = srvBarangays.map((b) => ({
+          ...b,
+          name: normalizeBarangayName(b.name),
+          municipality: b.municipality || 'Calabanga, Camarines Sur',
+          zoneCount: b.zoneCount || 7,
+        }));
+        setBarangays(normalizedBrgys);
+        writeStorage(STORAGE_KEYS.barangays, normalizedBrgys);
+      }
+      if (Array.isArray(srvGroups) && srvGroups.length > 0) {
+        const sanitizedGroups = sanitizeParentGroupsList(srvGroups);
+        setParentGroups(sanitizedGroups);
+        writeStorage(STORAGE_KEYS.groups, sanitizedGroups);
       }
     })();
 
@@ -476,6 +604,7 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
     async (payload: {
       role?: UserRole;
       fullName: string;
+      barangay?: string;
       zone: string;
       email: string;
       password: string;
@@ -494,6 +623,10 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: 'An account with this email already exists.' };
       }
 
+      const assignedBarangay = normalizeBarangayName(payload.barangay);
+      const shortZone = payload.zone.split(',')[0].trim() || 'Zone 1';
+      const fullLocation = `${shortZone}, ${assignedBarangay}`;
+
       const pwdMeta = hashPassword(payload.password);
       const userId = `usr-${Date.now()}`;
       const newUser: User = {
@@ -503,9 +636,9 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
         role: 'parent',
         displayRole: 'Parent/Guardian',
         relationship: payload.relationship,
-        location: payload.zone,
-        zone: payload.zone.split(',')[0].trim(),
-        barangay: 'Barangay Manguring',
+        location: fullLocation,
+        zone: shortZone,
+        barangay: assignedBarangay,
         status: 'Active',
         lastLogin: 'Today',
         registeredDate: new Date().toISOString().split('T')[0],
@@ -528,8 +661,8 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
             parentUserId: userId,
             parentName: newUser.name,
             parentPhone: email,
-            barangay: 'Barangay Manguring',
-            zone: payload.zone,
+            barangay: assignedBarangay,
+            zone: fullLocation,
             heightCm: 0,
             weightKg: 0,
             muacCm: 0,
@@ -554,10 +687,41 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
         const nextChildren = [...newChildren, ...childrenList];
         setChildrenList(nextChildren);
         writeStorage(STORAGE_KEYS.children, nextChildren);
+
+        const newGroupEntries: ParentGroupFamily[] = newChildren.map((ch, idx) => ({
+          id: `pgg-${Date.now()}-${idx}`,
+          parentName: newUser.name,
+          parentEmail: email,
+          barangay: assignedBarangay,
+          zone: shortZone,
+          childId: ch.id,
+          childName: ch.name,
+          childAgeMonths: ch.ageMonths,
+          status: 'Stable',
+          actionsTried: 0,
+          actionsTotal: 5,
+          lastActive: 'Today',
+          assignedModules: ['mod-malnutrition', 'mod-feeding'],
+          actionsList: [
+            { title: "Serve malunggay with tonight's dinner", tried: false, date: null },
+            { title: 'Prepare a thick, nutrient-rich porridge', tried: false, date: null },
+            { title: 'Wash hands before the next meal', tried: false, date: null },
+            { title: 'Add an affordable local protein', tried: false, date: null },
+            { title: 'Offer a nutritious snack between meals', tried: false, date: null },
+          ],
+        }));
+        const nextGroups = [...newGroupEntries, ...parentGroups];
+        setParentGroups(nextGroups);
+        writeStorage(STORAGE_KEYS.groups, nextGroups);
+        for (const grp of newGroupEntries) {
+          nutriApi.send('POST', '/groups', grp, `grp-${grp.id}`);
+        }
       }
 
       const registerBody = {
         ...payload,
+        barangay: assignedBarangay,
+        zone: fullLocation,
         role: 'parent',
         registeredDate: newUser.registeredDate,
       };
@@ -574,7 +738,7 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
       showToast('Parent account created! Welcome to NutriLearn.', 'success');
       return { ok: true, role: 'parent' as UserRole };
     },
-    [users, childrenList, showToast]
+    [users, childrenList, parentGroups, showToast]
   );
 
   const saveChildRecord = useCallback(
@@ -608,6 +772,204 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
     });
     nutriApi.send('POST', '/groups', group, `grp-${group.id}`);
   }, []);
+
+  const markChildRecovered = useCallback(
+    async (childId: string, closingNote: string) => {
+      const targetChild = childrenList.find((c) => c.id === childId);
+      if (!targetChild) return;
+      const today = new Date().toISOString().split('T')[0];
+      const noteText = closingNote.trim() || 'Recovered normal nutritional status.';
+      const updatedChild: Child = {
+        ...targetChild,
+        status: 'Improved',
+        improved: true,
+        caseStatus: 'Recovered',
+        caseClosedDate: today,
+        caseCloseNote: noteText,
+      };
+
+      const nextChildren = childrenList.map((c) => (c.id === childId ? updatedChild : c));
+      setChildrenList(nextChildren);
+      writeStorage(STORAGE_KEYS.children, nextChildren);
+      await nutriApi.send('PUT', `/children/${encodeURIComponent(childId)}`, updatedChild, `child-rec-${childId}`);
+
+      const parentHasOtherActiveChildren = nextChildren.some(
+        (c) =>
+          c.id !== childId &&
+          (c.caseStatus || 'Active') === 'Active' &&
+          sameBarangay(c.barangay, targetChild.barangay) &&
+          ((targetChild.parentUserId && c.parentUserId === targetChild.parentUserId) ||
+            c.parentName.toLowerCase() === targetChild.parentName.toLowerCase())
+      );
+
+      if (!parentHasOtherActiveChildren) {
+        const affectedGroups: ParentGroupFamily[] = [];
+        const nextGroups = parentGroups.map((g) => {
+          const matches =
+            sameBarangay(g.barangay, targetChild.barangay) &&
+            (g.childId === childId || g.parentName.toLowerCase() === targetChild.parentName.toLowerCase());
+          if (!matches) return g;
+          const updatedGrp: ParentGroupFamily = {
+            ...g,
+            status: 'Improving',
+            caseStatus: 'Recovered',
+            caseClosedDate: today,
+            caseCloseNote: noteText,
+          };
+          affectedGroups.push(updatedGrp);
+          return updatedGrp;
+        });
+        setParentGroups(nextGroups);
+        writeStorage(STORAGE_KEYS.groups, nextGroups);
+        for (const grp of affectedGroups) {
+          await nutriApi.send('POST', '/groups', grp, `grp-${grp.id}`);
+        }
+      }
+
+      addAuditLog('Marked Child Recovered', 'Case Graduation', `${targetChild.name} graduated (${targetChild.barangay})`);
+      showToast(`${targetChild.name} marked as Recovered and archived.`, 'success');
+    },
+    [childrenList, parentGroups, addAuditLog, showToast]
+  );
+
+  const reactivateChildCase = useCallback(
+    async (childId: string) => {
+      const targetChild = childrenList.find((c) => c.id === childId);
+      if (!targetChild) return;
+      const updatedChild: Child = {
+        ...targetChild,
+        caseStatus: 'Active',
+        caseClosedDate: '',
+        caseCloseNote: '',
+      };
+
+      const nextChildren = childrenList.map((c) => (c.id === childId ? updatedChild : c));
+      setChildrenList(nextChildren);
+      writeStorage(STORAGE_KEYS.children, nextChildren);
+      await nutriApi.send('PUT', `/children/${encodeURIComponent(childId)}`, updatedChild, `child-react-${childId}`);
+
+      const affectedGroups: ParentGroupFamily[] = [];
+      const nextGroups = parentGroups.map((g) => {
+        const matches =
+          sameBarangay(g.barangay, targetChild.barangay) &&
+          (g.childId === childId || g.parentName.toLowerCase() === targetChild.parentName.toLowerCase());
+        if (!matches) return g;
+        const updatedGrp: ParentGroupFamily = {
+          ...g,
+          caseStatus: 'Active',
+          caseClosedDate: '',
+          caseCloseNote: '',
+        };
+        affectedGroups.push(updatedGrp);
+        return updatedGrp;
+      });
+      setParentGroups(nextGroups);
+      writeStorage(STORAGE_KEYS.groups, nextGroups);
+      for (const grp of affectedGroups) {
+        await nutriApi.send('POST', '/groups', grp, `grp-${grp.id}`);
+      }
+
+      addAuditLog('Reactivated Case', 'Case Graduation', `Restored ${targetChild.name} to active monitoring`);
+      showToast(`${targetChild.name} restored to active monitoring.`, 'info');
+    },
+    [childrenList, parentGroups, addAuditLog, showToast]
+  );
+
+  const transferFamily = useCallback(
+    async (params: {
+      parentName: string;
+      parentUserId?: string;
+      fromBarangay: string;
+      mode: 'barangay' | 'moved_out';
+      toBarangay?: string;
+      toZone?: string;
+      note?: string;
+      deactivateAccount?: boolean;
+    }) => {
+      const today = new Date().toISOString().split('T')[0];
+      const fromBrgy = normalizeBarangayName(params.fromBarangay);
+      const normParent = params.parentName.trim().toLowerCase();
+      const shortZone = (params.toZone || 'Zone 1').split(',')[0].trim() || 'Zone 1';
+      const toBrgy = normalizeBarangayName(params.toBarangay);
+      const noteText = (params.note || '').trim();
+      const deactivate = params.deactivateAccount !== false;
+
+      const matchesParent = (nameVal?: string, brgyVal?: string, uidVal?: string) => {
+        if (params.parentUserId && uidVal && uidVal === params.parentUserId) return true;
+        return Boolean(normParent && (nameVal || '').trim().toLowerCase() === normParent && sameBarangay(brgyVal, fromBrgy));
+      };
+
+      const nextUsers = users.map((u) => {
+        if (u.role !== 'parent' || !matchesParent(u.name, u.barangay, u.id)) return u;
+        if (params.mode === 'barangay') {
+          return { ...u, barangay: toBrgy, zone: shortZone, location: `${shortZone}, ${toBrgy}` };
+        }
+        return deactivate ? { ...u, status: 'Inactive' as const } : u;
+      });
+      setUsers(nextUsers);
+      writeStorage(STORAGE_KEYS.users, nextUsers);
+
+      const nextChildren = childrenList.map((c) => {
+        if (!matchesParent(c.parentName, c.barangay, c.parentUserId)) return c;
+        if (params.mode === 'barangay') {
+          return {
+            ...c,
+            barangay: toBrgy,
+            zone: `${shortZone}, ${toBrgy}`,
+            transferredFrom: fromBrgy,
+            transferredAt: today,
+            caseCloseNote: noteText || c.caseCloseNote,
+          };
+        }
+        return {
+          ...c,
+          caseStatus: 'Moved Out' as const,
+          caseClosedDate: today,
+          caseCloseNote: noteText || `Moved out of municipality from ${fromBrgy}`,
+        };
+      });
+      setChildrenList(nextChildren);
+      writeStorage(STORAGE_KEYS.children, nextChildren);
+
+      const nextGroups = parentGroups.map((g) => {
+        if (!matchesParent(g.parentName, g.barangay)) return g;
+        if (params.mode === 'barangay') {
+          return {
+            ...g,
+            barangay: toBrgy,
+            zone: shortZone,
+            transferredFrom: fromBrgy,
+            transferredAt: today,
+          };
+        }
+        return {
+          ...g,
+          caseStatus: 'Moved Out' as const,
+          caseClosedDate: today,
+          caseCloseNote: noteText || `Moved out of municipality from ${fromBrgy}`,
+        };
+      });
+      setParentGroups(nextGroups);
+      writeStorage(STORAGE_KEYS.groups, nextGroups);
+
+      await nutriApi.send('POST', '/families/transfer', {
+        ...params,
+        fromBarangay: fromBrgy,
+        toBarangay: toBrgy,
+        toZone: shortZone,
+        actorName: currentUser?.name || 'Health Worker',
+      });
+
+      if (params.mode === 'barangay') {
+        addAuditLog('Transferred Family Barangay', 'Case Management', `Moved ${params.parentName} to ${shortZone}, ${toBrgy}`);
+        showToast(`${params.parentName} and family transferred to ${toBrgy}.`, 'success');
+      } else {
+        addAuditLog('Archived Moved-Out Family', 'Case Management', `Marked ${params.parentName} (${fromBrgy}) as Moved Out`);
+        showToast(`${params.parentName} marked as Moved Out of Municipality.`, 'info');
+      }
+    },
+    [users, childrenList, parentGroups, currentUser, addAuditLog, showToast]
+  );
 
   const toggleModuleLessonComplete = useCallback((moduleId: string, lessonTitle: string) => {
     setLessonProgress((prev) => {
@@ -688,34 +1050,48 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
   const relayAnnouncement = useCallback(
     async (annId: string, relayNote: string) => {
       const relayer = currentUser?.name || 'Nurse Ana Reyes';
+      const brgy = normalizeBarangayName(currentUser?.barangay);
       const today = new Date().toISOString().split('T')[0];
       setAnnouncements((prev) => {
-        const next = prev.map((a) =>
-          a.id === annId
-            ? { ...a, status: 'relayed' as const, relayedBy: relayer, relayedAt: today, relayNote }
-            : a
-        );
+        const next = prev.map((a) => {
+          if (a.id !== annId) return a;
+          const nextRelayedBarangays = {
+            ...(a.relayedBarangays || {}),
+            [brgy]: { relayedBy: relayer, relayedAt: today, relayNote },
+          };
+          const isSingleBrgy = (a.barangay || '').toLowerCase() !== 'all barangays';
+          return {
+            ...a,
+            relayedBarangays: nextRelayedBarangays,
+            status: isSingleBrgy ? ('relayed' as const) : a.status,
+            relayedBy: relayer,
+            relayedAt: today,
+            relayNote,
+          };
+        });
         writeStorage(STORAGE_KEYS.announcements, next);
         return next;
       });
       await nutriApi.send(
         'PUT',
         `/announcements/${encodeURIComponent(annId)}/relay`,
-        { relayedBy: relayer, relayedAt: today, relayNote },
-        `relay-${annId}`
+        { barangay: brgy, relayedBy: relayer, relayedAt: today, relayNote },
+        `relay-${annId}-${brgy}`
       );
-      addAuditLog('Relayed Announcement', 'Announcements', `Relayed notice ${annId} to families`);
-      showToast('Announcement relayed to parents and guardians.', 'success');
+      addAuditLog('Relayed Announcement', 'Announcements', `Relayed notice ${annId} for ${brgy}`);
+      showToast(`Announcement relayed to ${brgy} families.`, 'success');
     },
     [currentUser, addAuditLog, showToast]
   );
 
   const createAnnouncement = useCallback(
     async (ann: Omit<Announcement, 'id' | 'createdAt' | 'status' | 'authorName'>) => {
+      const isDirect = ann.deliveryMode === 'direct';
       const item: Announcement = {
         ...ann,
+        deliveryMode: ann.deliveryMode || 'relay',
         id: `ann-${Date.now()}`,
-        status: 'pending',
+        status: isDirect ? 'relayed' : 'pending',
         authorName: currentUser?.name || 'Dr. Jose Lim',
         createdAt: new Date().toISOString(),
       };
@@ -725,10 +1101,27 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
       await nutriApi.send('POST', '/announcements', item, `ann-${item.id}`);
-      addAuditLog('Posted Announcement', 'Announcements', `Posted "${item.title}"`);
-      showToast('Announcement posted to Health Workers.', 'success');
+      addAuditLog('Posted Announcement', 'Announcements', `Posted "${item.title}" (${item.barangay})`);
+      showToast(
+        isDirect ? 'Announcement sent directly to Parents/Guardians.' : 'Announcement posted to Health Workers.',
+        'success'
+      );
     },
     [currentUser, addAuditLog, showToast]
+  );
+
+  const updateAnnouncement = useCallback(
+    async (annId: string, updates: Partial<Omit<Announcement, 'id' | 'createdAt'>>) => {
+      setAnnouncements((prev) => {
+        const next = prev.map((a) => (a.id === annId ? { ...a, ...updates } : a));
+        writeStorage(STORAGE_KEYS.announcements, next);
+        return next;
+      });
+      await nutriApi.send('PUT', `/announcements/${encodeURIComponent(annId)}`, updates, `ann-edit-${annId}`);
+      addAuditLog('Updated Announcement', 'Announcements', `Updated "${updates.title || annId}"`);
+      showToast('Announcement updated.', 'success');
+    },
+    [addAuditLog, showToast]
   );
 
   const saveUserAccount = useCallback(
@@ -757,7 +1150,7 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
           displayRole: roleLabels[role],
           location: userData.location || 'Zone 1, Barangay Manguring',
           zone: userData.zone || 'Zone 1',
-          barangay: 'Barangay Manguring',
+          barangay: userData.barangay ? normalizeBarangayName(userData.barangay) : 'Barangay Manguring',
           status: 'Active',
           lastLogin: 'Never',
           registeredDate: new Date().toISOString().split('T')[0],
@@ -868,6 +1261,172 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
       showToast(`Temporary password reset to "${newPassword}".`, 'success');
     },
     [currentUser, users, addAuditLog, showToast]
+  );
+
+  const deleteUserAccount = useCallback(
+    async (userId: string) => {
+      const target = users.find((u) => u.id === userId);
+      if (!target) return;
+      if (
+        target.isSuperAdmin ||
+        target.id === 'usr-admin' ||
+        target.email.toLowerCase() === 'mho@nutrilearn.ph'
+      ) {
+        showToast('The Super Admin account cannot be removed.', 'error');
+        return;
+      }
+      if (currentUser && target.id === currentUser.id) {
+        showToast('You cannot remove your own signed-in account.', 'error');
+        return;
+      }
+      if (target.role === 'mho' && !currentUser?.isSuperAdmin) {
+        showToast('Only the Super Admin can remove Administrator accounts.', 'error');
+        return;
+      }
+
+      setUsers((prev) => {
+        const next = prev.filter((u) => u.id !== userId);
+        writeStorage(STORAGE_KEYS.users, next);
+        return next;
+      });
+      await nutriApi.send(
+        'DELETE',
+        `/users/${encodeURIComponent(userId)}?actor_user_id=${encodeURIComponent(currentUser?.id || '')}`
+      );
+      addAuditLog('Removed User Account', 'User Management', `Removed ${target.name} (${target.email})`);
+      showToast(`Removed account for ${target.name}.`, 'info');
+    },
+    [currentUser, users, addAuditLog, showToast]
+  );
+
+  const addBarangay = useCallback(
+    async (name: string, municipality: string, zoneCount: number) => {
+      const normName = normalizeBarangayName(name);
+      if (!name.trim()) {
+        return { ok: false, error: 'Barangay name is required.' };
+      }
+      if (barangays.some((b) => sameBarangay(b.name, normName))) {
+        return { ok: false, error: 'This barangay already exists.' };
+      }
+      const clampedZones = Math.max(1, Math.min(20, Number(zoneCount) || 7));
+      const newBrgy: Barangay = {
+        id: `brgy-${Date.now()}`,
+        name: normName,
+        municipality: municipality.trim() || 'Calabanga, Camarines Sur',
+        zoneCount: clampedZones,
+        createdAt: new Date().toISOString().split('T')[0],
+      };
+      setBarangays((prev) => {
+        const next = [...prev, newBrgy];
+        writeStorage(STORAGE_KEYS.barangays, next);
+        return next;
+      });
+      await nutriApi.send('POST', '/barangays', newBrgy, `brgy-new-${newBrgy.id}`);
+      addAuditLog('Added Barangay', 'Barangay Management', `Added ${newBrgy.name} (${clampedZones} zones)`);
+      showToast(`${newBrgy.name} added to municipality registry.`, 'success');
+      return { ok: true };
+    },
+    [barangays, addAuditLog, showToast]
+  );
+
+  const updateBarangay = useCallback(
+    async (id: string, name: string, municipality: string, zoneCount: number) => {
+      const normName = normalizeBarangayName(name);
+      if (!name.trim()) {
+        return { ok: false, error: 'Barangay name is required.' };
+      }
+      if (barangays.some((b) => b.id !== id && sameBarangay(b.name, normName))) {
+        return { ok: false, error: 'Another barangay with this name already exists.' };
+      }
+      const existing = barangays.find((b) => b.id === id);
+      if (!existing) {
+        return { ok: false, error: 'Barangay not found.' };
+      }
+      const oldName = existing.name;
+      const clampedZones = Math.max(1, Math.min(20, Number(zoneCount) || 7));
+      const nextMuni = municipality.trim() || 'Calabanga, Camarines Sur';
+
+      setBarangays((prev) => {
+        const next = prev.map((b) =>
+          b.id === id ? { ...b, name: normName, municipality: nextMuni, zoneCount: clampedZones } : b
+        );
+        writeStorage(STORAGE_KEYS.barangays, next);
+        return next;
+      });
+
+      if (!sameBarangay(oldName, normName)) {
+        setUsers((prev) => {
+          const next = prev.map((u) =>
+            sameBarangay(u.barangay, oldName)
+              ? { ...u, barangay: normName, location: u.zone ? `${u.zone}, ${normName}` : normName }
+              : u
+          );
+          writeStorage(STORAGE_KEYS.users, next);
+          return next;
+        });
+        setChildrenList((prev) => {
+          const next = prev.map((c) =>
+            sameBarangay(c.barangay, oldName)
+              ? { ...c, barangay: normName, zone: `${c.zone.split(',')[0].trim()}, ${normName}` }
+              : c
+          );
+          writeStorage(STORAGE_KEYS.children, next);
+          return next;
+        });
+        setParentGroups((prev) => {
+          const next = prev.map((g) =>
+            sameBarangay(g.barangay, oldName) ? { ...g, barangay: normName } : g
+          );
+          writeStorage(STORAGE_KEYS.groups, next);
+          return next;
+        });
+        setAnnouncements((prev) => {
+          const next = prev.map((a) =>
+            sameBarangay(a.barangay, oldName) ? { ...a, barangay: normName } : a
+          );
+          writeStorage(STORAGE_KEYS.announcements, next);
+          return next;
+        });
+        setReports((prev) => {
+          const next = prev.map((r) =>
+            sameBarangay(r.barangay, oldName) ? { ...r, barangay: normName } : r
+          );
+          writeStorage(STORAGE_KEYS.reports, next);
+          return next;
+        });
+      }
+
+      await nutriApi.send(
+        'PUT',
+        `/barangays/${encodeURIComponent(id)}`,
+        { name: normName, municipality: nextMuni, zoneCount: clampedZones },
+        `brgy-upd-${id}`
+      );
+      addAuditLog('Updated Barangay', 'Barangay Management', `Updated ${normName} (${clampedZones} zones)`);
+      showToast(`${normName} updated.`, 'success');
+      return { ok: true };
+    },
+    [barangays, addAuditLog, showToast]
+  );
+
+  const deleteBarangay = useCallback(
+    async (id: string) => {
+      const target = barangays.find((b) => b.id === id);
+      if (!target) return;
+      if (target.id === 'brgy-1' || target.name.toLowerCase() === 'barangay manguring') {
+        showToast('Primary pilot barangay (Barangay Manguring) cannot be removed.', 'error');
+        return;
+      }
+      setBarangays((prev) => {
+        const next = prev.filter((b) => b.id !== id);
+        writeStorage(STORAGE_KEYS.barangays, next);
+        return next;
+      });
+      await nutriApi.send('DELETE', `/barangays/${encodeURIComponent(id)}`);
+      addAuditLog('Removed Barangay', 'Barangay Management', `Removed ${target.name}`);
+      showToast(`Removed ${target.name}.`, 'info');
+    },
+    [barangays, addAuditLog, showToast]
   );
 
   const completePasswordChange = useCallback(
@@ -1044,6 +1603,7 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
         hydrated,
         currentUser,
         users,
+        barangays,
         childrenList,
         parentGroups,
         modules,
@@ -1065,15 +1625,23 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
         completePasswordChange,
         saveChildRecord,
         saveParentGroup,
+        markChildRecovered,
+        reactivateChildCase,
+        transferFamily,
         toggleModuleLessonComplete,
         markModuleCompleted,
         logTryAtHome,
         evaluateActivityLog,
         relayAnnouncement,
         createAnnouncement,
+        updateAnnouncement,
         saveUserAccount,
         toggleUserStatus,
         resetUserPassword,
+        deleteUserAccount,
+        addBarangay,
+        updateBarangay,
+        deleteBarangay,
         saveModule,
         publishModule,
         submitFieldReport,

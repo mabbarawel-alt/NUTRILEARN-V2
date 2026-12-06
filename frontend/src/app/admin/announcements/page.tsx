@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Calendar, Check, ChevronRight, Plus } from 'lucide-react';
+import { Calendar, Check, ChevronRight, Pencil, Plus } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { useNutri } from '@/lib/store';
 
@@ -11,10 +11,10 @@ export default function AdminAnnouncementsPage() {
 
   return (
     <AdminShell>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+      <div className="desktop-row-header">
         <div>
           <div className="eyebrow">ADMINISTRATOR</div>
-          <h1 className="page-title" style={{ fontSize: 30 }}>
+          <h1 className="page-title">
             Announcements
           </h1>
           <p className="page-subtitle">Post official notices for Health Workers to relay to families.</p>
@@ -33,7 +33,7 @@ export default function AdminAnnouncementsPage() {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 10,
+          gap: 8,
           flexWrap: 'wrap',
           fontSize: 12.5,
           background: '#EBF4EE',
@@ -60,11 +60,17 @@ export default function AdminAnnouncementsPage() {
       {/* Announcements List */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {announcements.map((ann) => {
-          const isRelayed = ann.status === 'relayed';
+          const relayedList = Object.entries(ann.relayedBarangays || {});
+          const isDirect = ann.deliveryMode === 'direct';
+          const isRelayed = ann.status === 'relayed' || relayedList.length > 0;
+          const targetBarangayLabel =
+            !ann.barangay || ann.barangay.toLowerCase() === 'all barangays'
+              ? 'All Barangays'
+              : ann.barangay;
           return (
             <div key={ann.id} className="card card-pad-lg">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
-                <div style={{ display: 'flex', gap: 12, flex: 1 }}>
+                <div style={{ display: 'flex', gap: 12, flex: '1 1 220px', minWidth: 0 }}>
                   <div
                     style={{
                       width: 36,
@@ -80,7 +86,7 @@ export default function AdminAnnouncementsPage() {
                   >
                     <Calendar size={17} />
                   </div>
-                  <div>
+                  <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={{ fontWeight: 700, fontSize: 16 }}>{ann.title}</div>
                     <p style={{ fontSize: 13.5, color: '#4E5F55', marginTop: 4 }}>{ann.content}</p>
                     <div style={{ fontSize: 12.5, color: '#6C7D73', marginTop: 8 }}>
@@ -88,9 +94,16 @@ export default function AdminAnnouncementsPage() {
                       {ann.eventTime ? ` · ${ann.eventTime}` : ''}
                       {ann.location ? ` · ${ann.location}` : ''}
                     </div>
-                    {isRelayed ? (
+                    {isDirect ? (
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12.5, fontWeight: 700, color: '#1B5E3F', marginTop: 8 }}>
-                        <Check size={14} /> Relayed by {ann.relayedBy || 'Nurse Ana Reyes'}
+                        <Check size={14} /> Direct to Parents / Guardians
+                      </div>
+                    ) : isRelayed ? (
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12.5, fontWeight: 700, color: '#1B5E3F', marginTop: 8, flexWrap: 'wrap' }}>
+                        <Check size={14} />{' '}
+                        {relayedList.length > 0
+                          ? `Relayed in ${relayedList.map(([b, r]) => `${b} (${r.relayedBy})`).join(', ')}`
+                          : `Relayed by ${ann.relayedBy || 'Nurse Ana Reyes'}`}
                       </div>
                     ) : (
                       <div style={{ fontSize: 12.5, fontWeight: 700, color: '#C53030', marginTop: 8 }}>
@@ -100,13 +113,18 @@ export default function AdminAnnouncementsPage() {
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: 6 }}>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                   <span className={`badge ${ann.category === 'Seminar' ? 'badge-neutral' : 'badge-amber'}`}>
                     {ann.category}
                   </span>
-                  <span className="badge badge-green">
-                    {ann.targetZones.includes('All') ? 'All zones' : ann.targetZones}
-                  </span>
+                  <span className="badge badge-green">{targetBarangayLabel}</span>
+                  {isDirect && <span className="badge badge-neutral">Direct</span>}
+                  <Link
+                    href={`/admin/announcements/edit/?id=${encodeURIComponent(ann.id)}`}
+                    className="btn btn-outline btn-sm"
+                  >
+                    <Pencil size={13} /> Edit
+                  </Link>
                 </div>
               </div>
             </div>

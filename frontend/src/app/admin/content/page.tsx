@@ -14,10 +14,10 @@ export default function AdminContentPage() {
 
   return (
     <AdminShell>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+      <div className="desktop-row-header">
         <div>
           <div className="eyebrow">ADMINISTRATOR</div>
-          <h1 className="page-title" style={{ fontSize: 30 }}>
+          <h1 className="page-title">
             Content management
           </h1>
           <p className="page-subtitle">Manage nutrition learning modules aligned with WHO and FNRI guidelines.</p>
@@ -71,14 +71,14 @@ export default function AdminContentPage() {
                 flexWrap: 'wrap',
               }}
             >
-              <div>
+              <div style={{ minWidth: 0, flex: '1 1 200px' }}>
                 <div style={{ fontWeight: 700, fontSize: 16 }}>{mod.title}</div>
                 <div style={{ fontSize: 12.5, color: '#6C7D73', marginTop: 2 }}>
                   {mod.version} · {mod.lessonsCount || mod.lessons.length} lessons · Updated {mod.lastUpdated}
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <span className={`badge ${badgeClass}`}>{statusLabel}</span>
                 <Link
                   href={`/admin/content/edit/?id=${encodeURIComponent(mod.id)}`}

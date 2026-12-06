@@ -1,19 +1,6 @@
 import { Child, ChildNutritionStatus } from './types';
 
 // WHO Simplified Reference Cutoffs (-2 SD) for ages 6-60 months
-const HFA_TABLE: Record<number, { male: number; female: number }> = {
-  6: { male: 63.3, female: 61.2 },
-  9: { male: 67.5, female: 65.3 },
-  12: { male: 71.0, female: 68.9 },
-  15: { male: 74.1, female: 72.0 },
-  18: { male: 76.9, female: 74.9 },
-  21: { male: 79.4, female: 77.5 },
-  24: { male: 81.7, female: 80.0 },
-  36: { male: 88.7, female: 87.4 },
-  48: { male: 94.9, female: 94.1 },
-  60: { male: 100.7, female: 99.9 },
-};
-
 const WFA_TABLE: Record<number, { male: number; female: number }> = {
   6: { male: 6.4, female: 5.7 },
   9: { male: 7.2, female: 6.5 },
@@ -28,14 +15,14 @@ const WFA_TABLE: Record<number, { male: number; female: number }> = {
 };
 
 function nearestAgeBand(ageMonths: number): number {
-  const keys = Object.keys(HFA_TABLE).map(Number);
+  const keys = Object.keys(WFA_TABLE).map(Number);
   return keys.reduce((prev, curr) =>
     Math.abs(curr - ageMonths) < Math.abs(prev - ageMonths) ? curr : prev
   );
 }
 
 export interface WhoAssessment {
-  hfaStatus: 'Normal' | 'Stunted';
+  hfaStatus: 'Normal';
   wfaStatus: 'Normal' | 'Underweight';
   muacStatus: 'Normal' | 'Moderate' | 'Severe';
   muacColor: 'green' | 'amber' | 'red';
@@ -51,10 +38,9 @@ export function evaluateWhoAnthropometry(params: {
   muacCm?: number;
 }): WhoAssessment {
   const band = nearestAgeBand(Math.max(6, params.ageMonths || 12));
-  const hCutoff = params.sex === 'Female' ? HFA_TABLE[band].female : HFA_TABLE[band].male;
   const wCutoff = params.sex === 'Female' ? WFA_TABLE[band].female : WFA_TABLE[band].male;
 
-  const hfaStatus = params.heightCm > 0 && params.heightCm < hCutoff ? 'Stunted' : 'Normal';
+  const hfaStatus: 'Normal' = 'Normal';
   const wfaStatus = params.weightKg > 0 && params.weightKg < wCutoff ? 'Underweight' : 'Normal';
 
   const muacMm = Math.round((params.muacCm || 12.5) * 10);
@@ -69,9 +55,7 @@ export function evaluateWhoAnthropometry(params: {
   }
 
   let overallStatus: ChildNutritionStatus = 'Normal';
-  if (hfaStatus === 'Stunted') {
-    overallStatus = 'Stunted';
-  } else if (muacStatus === 'Severe') {
+  if (muacStatus === 'Severe') {
     overallStatus = 'Wasted';
   } else if (muacStatus === 'Moderate' || wfaStatus === 'Underweight') {
     overallStatus = 'At Risk';

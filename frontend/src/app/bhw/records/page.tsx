@@ -4,14 +4,25 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { ChevronRight, Plus, Search } from 'lucide-react';
 import { MobileShell } from '@/components/MobileShell';
+import { normalizeBarangayName, sameBarangay } from '@/lib/barangayUtils';
 import { useNutri } from '@/lib/store';
 
 export default function BhwChildRecordsPage() {
-  const { childrenList } = useNutri();
+  const { currentUser, childrenList } = useNutri();
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<'All' | 'Normal' | 'At Risk' | 'Stunted'>('All');
+  const [caseView, setCaseView] = useState<'Active' | 'Recovered' | 'Moved Out'>('Active');
+  const [filter, setFilter] = useState<'All' | 'Normal' | 'At Risk' | 'Underweight' | 'Wasted'>('All');
 
-  const filtered = childrenList.filter((c) => {
+  const bhwBarangay = normalizeBarangayName(currentUser?.barangay);
+  const scopedChildren = childrenList.filter((c) => sameBarangay(c.barangay, bhwBarangay));
+  const activeCount = scopedChildren.filter((c) => (c.caseStatus || 'Active') === 'Active').length;
+  const recoveredCount = scopedChildren.filter((c) => c.caseStatus === 'Recovered').length;
+  const movedOutCount = scopedChildren.filter((c) => c.caseStatus === 'Moved Out').length;
+
+  const filtered = scopedChildren.filter((c) => {
+    const lifecycle = c.caseStatus || 'Active';
+    if (lifecycle !== caseView) return false;
+    if (filter !== 'All' && c.status !== filter) return false;
     if (filter !== 'All' && c.status !== filter) return false;
     if (search.trim()) {
       const q = search.trim().toLowerCase();
@@ -30,13 +41,38 @@ export default function BhwChildRecordsPage() {
         <div>
           <h1 className="page-title">Child records</h1>
           <p className="page-subtitle">
-            {childrenList.length} records submitted. Saved records are visible to the Administrator.
+            {activeCount} active in {bhwBarangay}. Graduated and relocated records stay saved for reporting.
           </p>
         </div>
 
         <Link href="/bhw/records/new/" className="btn btn-primary">
           <Plus size={17} /> New record
         </Link>
+      </div>
+
+      {/* Case Lifecycle Tabs */}
+      <div className="pill-tabs">
+        <button
+          type="button"
+          className={`pill-tab ${caseView === 'Active' ? 'active' : ''}`}
+          onClick={() => setCaseView('Active')}
+        >
+          Active ({activeCount})
+        </button>
+        <button
+          type="button"
+          className={`pill-tab ${caseView === 'Recovered' ? 'active' : ''}`}
+          onClick={() => setCaseView('Recovered')}
+        >
+          Recovered ({recoveredCount})
+        </button>
+        <button
+          type="button"
+          className={`pill-tab ${caseView === 'Moved Out' ? 'active' : ''}`}
+          onClick={() => setCaseView('Moved Out')}
+        >
+          Moved Out ({movedOutCount})
+        </button>
       </div>
 
       {/* Search */}
@@ -58,7 +94,7 @@ export default function BhwChildRecordsPage() {
 
       {/* Filter Pills */}
       <div className="pill-tabs">
-        {(['All', 'Normal', 'At Risk', 'Stunted'] as const).map((tab) => (
+        {(['All', 'Normal', 'At Risk', 'Underweight', 'Wasted'] as const).map((tab) => (
           <button
             key={tab}
             type="button"
@@ -81,7 +117,7 @@ export default function BhwChildRecordsPage() {
           const badgeClass =
             child.status === 'Normal' || child.status === 'Improved'
               ? 'badge-green'
-              : child.status === 'Stunted' || child.status === 'Wasted'
+              : child.status === 'Wasted'
               ? 'badge-red'
               : 'badge-amber';
           const shortZone = child.zone.split(',')[0].trim();

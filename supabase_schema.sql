@@ -281,6 +281,28 @@ ALTER TABLE public.announcements ADD COLUMN IF NOT EXISTS relay_by_date TEXT;
 ALTER TABLE public.announcements ADD COLUMN IF NOT EXISTS relayed_by TEXT;
 ALTER TABLE public.announcements ADD COLUMN IF NOT EXISTS relay_note TEXT;
 ALTER TABLE public.announcements ADD COLUMN IF NOT EXISTS relayed_at TEXT;
+ALTER TABLE public.announcements ADD COLUMN IF NOT EXISTS delivery_mode TEXT DEFAULT 'relay';
+ALTER TABLE public.announcements ADD COLUMN IF NOT EXISTS relayed_barangays JSONB DEFAULT '{}'::jsonb;
+
+-- Case Graduation & Family Relocation columns (safe to re-run)
+ALTER TABLE public.children ADD COLUMN IF NOT EXISTS case_status TEXT DEFAULT 'Active';
+ALTER TABLE public.children ADD COLUMN IF NOT EXISTS case_closed_date DATE;
+ALTER TABLE public.children ADD COLUMN IF NOT EXISTS case_close_note TEXT;
+ALTER TABLE public.children ADD COLUMN IF NOT EXISTS transferred_from TEXT;
+ALTER TABLE public.children ADD COLUMN IF NOT EXISTS transferred_at DATE;
+
+ALTER TABLE public.parent_groups ADD COLUMN IF NOT EXISTS case_status TEXT DEFAULT 'Active';
+ALTER TABLE public.parent_groups ADD COLUMN IF NOT EXISTS case_closed_date DATE;
+ALTER TABLE public.parent_groups ADD COLUMN IF NOT EXISTS case_close_note TEXT;
+
+-- 19. Table: Municipal Barangay Registry (for multi-barangay expansion)
+CREATE TABLE IF NOT EXISTS public.barangays (
+    id TEXT PRIMARY KEY,
+    name TEXT UNIQUE NOT NULL,
+    municipality TEXT DEFAULT 'Calabanga, Camarines Sur',
+    zone_count INTEGER DEFAULT 7,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
 
 -- ==============================================================================
 -- ROW LEVEL SECURITY (RLS) POLICIES
@@ -368,3 +390,7 @@ CREATE POLICY "Public Announcements Access" ON public.announcements FOR ALL USIN
 
 DROP POLICY IF EXISTS "Public CorrectionRequests Access" ON public.correction_requests;
 CREATE POLICY "Public CorrectionRequests Access" ON public.correction_requests FOR ALL USING (true) WITH CHECK (true);
+
+ALTER TABLE public.barangays ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Public Barangays Access" ON public.barangays;
+CREATE POLICY "Public Barangays Access" ON public.barangays FOR ALL USING (true) WITH CHECK (true);

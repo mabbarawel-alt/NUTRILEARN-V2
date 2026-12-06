@@ -1,6 +1,74 @@
 {
   "children": [
     {
+      "id": "ch-2a4ca65ee3-0",
+      "name": "Vanzssss",
+      "first_name": "Vanzssss",
+      "last_name": "",
+      "birthDate": "2024-11-27",
+      "age_months": 24,
+      "ageMonths": 24,
+      "sex": "Female",
+      "parent_user_id": "usr-fd95e1b5012c",
+      "parentUserId": "usr-fd95e1b5012c",
+      "parent_name": "Barawel Mark",
+      "parentName": "Barawel Mark",
+      "parent_phone": "mark30@stbkey.com",
+      "barangay": "Belen",
+      "zone": "Zone 5, Belen",
+      "height_cm": 0.0,
+      "heightCm": 0.0,
+      "weight_kg": 0.0,
+      "weightKg": 0.0,
+      "muac_mm": 0,
+      "muacMm": 0,
+      "status": "Normal",
+      "hfa_status": "Normal",
+      "wfa_status": "Normal",
+      "wfh_status": "Normal",
+      "muac_status": "Normal",
+      "deworming_status": "Pending Check",
+      "improved": false,
+      "last_assessed": "2026-12-06",
+      "lastAssessed": "2026-12-06",
+      "notes": "Registered by Parent/Guardian. Pending Health Worker measurement.",
+      "growthRecords": []
+    },
+    {
+      "id": "ch-57c738a118-0",
+      "name": "Vane",
+      "first_name": "Vane",
+      "last_name": "",
+      "birthDate": "2024-11-27",
+      "age_months": 24,
+      "ageMonths": 24,
+      "sex": "Female",
+      "parent_user_id": "usr-363b90271e2d",
+      "parentUserId": "usr-363b90271e2d",
+      "parent_name": "Mark Anthony Barawel",
+      "parentName": "Mark Anthony Barawel",
+      "parent_phone": "mabbarawel@gbox.ncf.edu.phh",
+      "barangay": "Manguring",
+      "zone": "Zone 6, Barangay Manguring",
+      "height_cm": 0.0,
+      "heightCm": 0.0,
+      "weight_kg": 0.0,
+      "weightKg": 0.0,
+      "muac_mm": 0,
+      "muacMm": 0,
+      "status": "Normal",
+      "hfa_status": "Normal",
+      "wfa_status": "Normal",
+      "wfh_status": "Normal",
+      "muac_status": "Normal",
+      "deworming_status": "Pending Check",
+      "improved": false,
+      "last_assessed": "2026-12-06",
+      "lastAssessed": "2026-12-06",
+      "notes": "Registered by Parent/Guardian. Pending Health Worker measurement.",
+      "growthRecords": []
+    },
+    {
       "name": "Mark Anthony",
       "first_name": "Mark",
       "last_name": "Anthony",
@@ -8,7 +76,7 @@
       "sex": "Male",
       "parent_name": "Maria Santos",
       "parent_phone": "maria.santos@nutrilearn.ph",
-      "barangay": "Barangay Manguring",
+      "barangay": "Manguring",
       "height_cm": 75.0,
       "weight_kg": 9.0,
       "muac_mm": 125,
@@ -32,7 +100,7 @@
       "sex": "Male",
       "parent_name": "mama",
       "parent_phone": "mama",
-      "barangay": "Barangay Manguiring",
+      "barangay": "Manguring",
       "height_cm": 75.0,
       "weight_kg": 9.5,
       "muac_mm": 125,
@@ -72,53 +140,6 @@
       "notes": "Bagong rehistro kan magulang na si BB. Initial record: 75cm, 9.5kg."
     },
     {
-      "id": "ch-101",
-      "name": "Miguel Reyes",
-      "first_name": "Miguel",
-      "last_name": "Reyes",
-      "age_months": 12,
-      "ageMonths": 12,
-      "sex": "Male",
-      "parent_name": "Ana Reyes",
-      "parentName": "Ana Reyes",
-      "parent_phone": "0917-234-5678",
-      "barangay": "Barangay Manguring",
-      "zone": "Zone 5, Barangay Manguring",
-      "height_cm": 75.0,
-      "heightCm": 75.0,
-      "weight_kg": 9.8,
-      "weightKg": 9.8,
-      "muac_mm": 128,
-      "muacMm": 142,
-      "status": "Normal",
-      "hfa_status": "Normal",
-      "wfh_status": "Normal",
-      "wfa_status": "Normal",
-      "muac_status": "Normal",
-      "deworming_status": "Up to Date",
-      "deworming_date": "2026-06-15",
-      "deworming_next_date": "2026-12-15",
-      "improved": false,
-      "submitted_by": "Nurse Ana Reyes",
-      "submittedBy": "Nurse Ana Reyes",
-      "last_assessed": "2026-08-22",
-      "lastAssessed": "2026-08-22",
-      "notes": "Good progress. Parent/Guardian reports trying the recommended feeding activities.",
-      "birthDate": "2025-08-22",
-      "muacCm": 14.2,
-      "growthRecords": [
-        {
-          "id": "gr-101-1",
-          "recordDate": "2026-08-22",
-          "weightKg": 9.8,
-          "heightCm": 72.0,
-          "muacCm": 14.2,
-          "statusNote": "Normal",
-          "recordedBy": "Nurse Ana Reyes"
-        }
-      ]
-    },
-    {
       "id": "ch-102",
       "name": "Liam Santos",
       "first_name": "Liam",
@@ -129,15 +150,15 @@
       "parent_name": "Maria Santos",
       "parentName": "Maria Santos",
       "parent_phone": "0918-345-6789",
-      "barangay": "Barangay Manguring",
-      "zone": "Zone 1, Barangay Manguring",
+      "barangay": "Manguring",
+      "zone": "Zone 1, Manguring",
       "height_cm": 72.5,
       "heightCm": 72.5,
       "weight_kg": 9.2,
       "weightKg": 9.2,
       "muac_mm": 118,
       "muacMm": 118,
-      "status": "At Risk",
+      "status": "Improved",
       "hfa_status": "Normal",
       "wfh_status": "Normal",
       "wfa_status": "Underweight",
@@ -145,7 +166,7 @@
       "deworming_status": "Due for Deworming",
       "deworming_date": "2026-02-10",
       "deworming_next_date": "2026-08-10",
-      "improved": false,
+      "improved": true,
       "submitted_by": "Nurse Ana Reyes",
       "submittedBy": "Nurse Ana Reyes",
       "last_assessed": "2026-08-20",
@@ -166,8 +187,8 @@
         {
           "id": "gr-5",
           "recordDate": "2026-07-01",
-          "weightKg": 9.0,
-          "heightCm": 72.0,
+          "weightKg": 9,
+          "heightCm": 72,
           "muacCm": 11.7,
           "statusNote": "Improving",
           "recordedBy": "Nurse Ana Reyes"
@@ -208,51 +229,29 @@
           "statusNote": "Enrolled",
           "recordedBy": "Nurse Ana Reyes"
         }
-      ]
-    },
-    {
-      "id": "ch-103",
-      "name": "Sofia Dela Cruz",
-      "first_name": "Sofia",
-      "last_name": "Dela Cruz",
-      "age_months": 24,
-      "ageMonths": 24,
-      "sex": "Female",
-      "parent_name": "Rose Dela Cruz",
-      "parentName": "Rose Dela Cruz",
-      "parent_phone": "0919-456-7890",
-      "barangay": "Barangay Manguring",
-      "zone": "Zone 3, Barangay Manguring",
-      "height_cm": 77.0,
-      "heightCm": 77.0,
-      "weight_kg": 8.8,
-      "weightKg": 8.8,
-      "muac_mm": 116,
-      "muacMm": 116,
-      "status": "At Risk",
-      "hfa_status": "Normal",
-      "wfh_status": "At Risk",
-      "wfa_status": "Underweight",
-      "muac_status": "Moderate",
-      "improved": false,
-      "submitted_by": "Nurse Ana Reyes",
-      "submittedBy": "Nurse Ana Reyes",
-      "last_assessed": "2026-08-18",
-      "lastAssessed": "2026-08-18",
-      "notes": "Monitored for slight weight lag in Zone 3.",
-      "birthDate": "2024-08-18",
-      "muacCm": 11.6,
-      "growthRecords": [
-        {
-          "id": "gr-103-1",
-          "recordDate": "2026-08-18",
-          "weightKg": 8.8,
-          "heightCm": 77.0,
-          "muacCm": 11.6,
-          "statusNote": "At risk",
-          "recordedBy": "Nurse Ana Reyes"
-        }
-      ]
+      ],
+      "dewormingRecords": [],
+      "followUps": [],
+      "assignedModules": [
+        "mod-malnutrition",
+        "mod-feeding"
+      ],
+      "completedModules": [],
+      "ageUnit": "Months",
+      "parentPhone": "0918-345-6789",
+      "hfaStatus": "Normal",
+      "wfaStatus": "Underweight",
+      "wfhStatus": "Normal",
+      "muacStatus": "Moderate",
+      "dewormingStatus": "Due for Deworming",
+      "dewormingDate": "2026-02-10",
+      "dewormingNextDate": "2026-08-10",
+      "caseStatus": "Active",
+      "caseClosedDate": "",
+      "caseCloseNote": "",
+      "case_status": "Active",
+      "case_closed_date": "",
+      "case_close_note": ""
     }
   ],
   "monthly_reports": [
@@ -260,30 +259,30 @@
       "id": "rep-2026-08",
       "report_code": "REP-2026-08",
       "reportId": "REP-2026-08",
-      "barangay": "Barangay Manguring",
+      "barangay": "Manguring",
       "chw_name": "Nurse Ana Reyes",
       "chwName": "Nurse Ana Reyes",
       "submitted_date": "2026-08-24",
       "submittedDate": "2026-08-24",
       "reportPeriod": "August 2026",
-      "childGroup": "All Zones (1-6)",
+      "childGroup": "All Zones (1-7)",
       "total_children": 150,
       "totalChildren": 150,
-      "stunted_count": 21,
-      "stuntedCount": 21,
+      "stunted_count": 0,
+      "stuntedCount": 0,
       "wasted_count": 5,
       "wastedCount": 5,
       "underweight_count": 19,
       "underweightCount": 19,
       "improved_count": 42,
       "improvedCount": 42,
-      "stunting_rate": "14.0%",
-      "stuntingRate": "14.0%",
-      "stunting_reduction_achieved": "-8.0%",
-      "stuntingReductionAchieved": "-8.0%",
+      "stunting_rate": "0.0%",
+      "stuntingRate": "0.0%",
+      "stunting_reduction_achieved": "0.0%",
+      "stuntingReductionAchieved": "0.0%",
       "overdueFollowUps": 2,
       "status": "Verified & Approved",
-      "notes": "August 2026 monthly Operation Timbang summary across Zones 1-6."
+      "notes": "August 2026 monthly Operation Timbang summary across Zones 1-7."
     }
   ],
   "announcements": [
@@ -296,7 +295,7 @@
         "Barangay Manguiring",
         "Barangay Manguring"
       ],
-      "barangay": "Barangay Manguring",
+      "barangay": "Manguring",
       "content": "The Barangay Manguring Health Center is organizing a community nutrition seminar covering IYCF best practices, malnutrition prevention, and complementary feeding. Parents/Guardians from every zone are invited. Health workers are requested to coordinate attendance with their assigned groups.",
       "eventDate": "Sat, September 5, 2026",
       "relayByDate": "August 29",
@@ -322,8 +321,8 @@
         "Barangay Manguiring",
         "Barangay Manguring"
       ],
-      "barangay": "Barangay Manguring",
-      "content": "All Health Workers are directed to conduct monthly anthropometric monitoring for enrolled children. Completed weight and height data must be submitted via NutriLearn by September 30, 2026. Parents/Guardians of children flagged as at risk or stunted should be prioritized.",
+      "barangay": "Manguring",
+      "content": "All Health Workers are directed to conduct monthly anthropometric monitoring for enrolled children. Completed weight and height data must be submitted via NutriLearn by September 30, 2026. Parents/Guardians of children flagged as at risk or underweight should be prioritized.",
       "eventDate": "Thu, September 10, 2026",
       "relayByDate": "September 3",
       "eventTime": "8:00 AM \u2013 4:00 PM",
@@ -348,7 +347,7 @@
         "Barangay Manguiring",
         "Barangay Manguring"
       ],
-      "barangay": "Barangay Manguring",
+      "barangay": "Manguring",
       "content": "The WHO has released updated Infant and Young Child Feeding (IYCF) guidelines. A briefing for all Health Workers will be held before the content is shared with Parents/Guardians through NutriLearn modules. Attendance is mandatory.",
       "eventDate": "Fri, September 18, 2026",
       "relayByDate": "September 11",
@@ -374,7 +373,7 @@
       "role": "chw",
       "displayRole": "Health Worker",
       "location": "Zone 1, Barangay Manguring",
-      "barangay": "Barangay Manguring",
+      "barangay": "Manguring",
       "status": "Active",
       "lastLogin": "Today",
       "registeredDate": "2026-08-10",
@@ -391,7 +390,7 @@
       "role": "parent",
       "displayRole": "Parent/Guardian",
       "location": "Zone 1, Barangay Manguring",
-      "barangay": "Barangay Manguring",
+      "barangay": "Manguring",
       "status": "Active",
       "lastLogin": "Today",
       "registeredDate": "2026-08-12",
@@ -402,81 +401,13 @@
       "mustChangePassword": false
     },
     {
-      "id": "usr-3",
-      "name": "Nurse Ben Cruz",
-      "email": "ben.cruz@nutrilearn.ph",
-      "role": "chw",
-      "displayRole": "Health Worker",
-      "location": "Zone 2, Barangay Manguring",
-      "barangay": "Barangay Manguring",
-      "status": "Active",
-      "lastLogin": "Yesterday",
-      "registeredDate": "2026-08-15",
-      "passwordHash": "e72adf19b042097a0cfb7b9105d3f5e5f3cb0c50888ec4277a915411c56bbbbd",
-      "passwordSalt": "5d14f1eeb03f0e240ea8e28541c01da9",
-      "passwordAlgo": "pbkdf2-sha256",
-      "passwordIterations": 10000,
-      "mustChangePassword": false
-    },
-    {
-      "id": "usr-4",
-      "name": "Linda Mendoza",
-      "email": "linda.mendoza@nutrilearn.ph",
-      "role": "parent",
-      "displayRole": "Parent/Guardian",
-      "location": "Zone 4, Barangay Manguring",
-      "barangay": "Barangay Manguring",
-      "status": "Inactive",
-      "lastLogin": "12 days ago",
-      "registeredDate": "2026-08-18",
-      "passwordHash": "c05bfd73b7476101bc0c9b74de692973cc8ad82a65a5d7690cd53c3ba7ca1d20",
-      "passwordSalt": "2617a6a9f92ae6f0dcfcd97be42bdfa0",
-      "passwordAlgo": "pbkdf2-sha256",
-      "passwordIterations": 10000,
-      "mustChangePassword": false
-    },
-    {
-      "id": "usr-5",
-      "name": "Nurse Carla Lim",
-      "email": "carla.lim@nutrilearn.ph",
-      "role": "chw",
-      "displayRole": "Health Worker",
-      "location": "Zone 5, Barangay Manguring",
-      "barangay": "Barangay Manguring",
-      "status": "Active",
-      "lastLogin": "2 days ago",
-      "registeredDate": "2026-08-20",
-      "passwordHash": "131340b15b6beb9f5acf136bd3191d52210484c2cf9db3463286a65768e5ec60",
-      "passwordSalt": "026ad7a9703dc5f0efe56c92ef41cfb3",
-      "passwordAlgo": "pbkdf2-sha256",
-      "passwordIterations": 10000,
-      "mustChangePassword": false
-    },
-    {
-      "id": "usr-6",
-      "name": "Rose Dela Cruz",
-      "email": "rose.delacruz@nutrilearn.ph",
-      "role": "parent",
-      "displayRole": "Parent/Guardian",
-      "location": "Zone 3, Barangay Manguring",
-      "barangay": "Barangay Manguring",
-      "status": "Active",
-      "lastLogin": "3 days ago",
-      "registeredDate": "2026-08-22",
-      "passwordHash": "e132a95c1e14af4aa0c17dd2d160ae2a6cec28877901457e8b936d243cc16d65",
-      "passwordSalt": "efa8c5e4e9db4f05a82303574e190fe4",
-      "passwordAlgo": "pbkdf2-sha256",
-      "passwordIterations": 10000,
-      "mustChangePassword": false
-    },
-    {
       "id": "usr-admin",
-      "name": "Dr. Jose Lim",
+      "name": "Dr. Mark Barawel",
       "email": "mho@nutrilearn.ph",
       "role": "mho",
       "displayRole": "Administrator",
-      "location": "Barangay Manguring Health Office, Calabanga",
-      "barangay": "Barangay Manguring",
+      "location": "Municipal Health Office, Calabanga",
+      "barangay": "All Barangays",
       "status": "Active",
       "lastLogin": "Today",
       "registeredDate": "2026-08-01",
@@ -485,135 +416,66 @@
       "passwordAlgo": "pbkdf2-sha256",
       "passwordIterations": 10000,
       "isSuperAdmin": true,
-      "mustChangePassword": false
+      "mustChangePassword": false,
+      "zone": "All Zones"
     },
     {
-      "id": "usr-1791808851195",
-      "name": "Mabbarawel",
-      "email": "mabbarawel@gbox.ncf.edu.ph",
+      "id": "usr-363b90271e2d",
+      "name": "Mark Anthony Barawel",
+      "email": "mabbarawel@gbox.ncf.edu.phh",
       "role": "parent",
-      "department": "Barangay Manguiring, Calabanga",
-      "designation": "Parent",
-      "initials": "MA",
+      "displayRole": "Parent/Guardian",
+      "relationship": "Father",
+      "location": "Zone 6, Barangay Manguring",
+      "zone": "Zone 6",
+      "barangay": "Manguring",
       "status": "Active",
-      "registeredDate": "2026-10-12",
-      "barangay": "",
-      "passwordHash": "27afab954835d22f0791ff33a7309e12f5e10dcd2690ae671ee3ed8f1c81c935",
-      "passwordSalt": "3995f81746bb49d88dcb993bc0286f88",
+      "lastLogin": "Today",
+      "registeredDate": "2026-12-06",
+      "isSuperAdmin": false,
+      "mustChangePassword": false,
+      "passwordHash": "9236a31ff7c1b726cc31a458bde5e860e7cc4df0e5fd170ca58962b0024963e2",
+      "passwordSalt": "63621de7161a76ec54c3084034cff92b",
       "passwordAlgo": "pbkdf2-sha256",
-      "passwordIterations": 10000,
-      "mustChangePassword": false
+      "passwordIterations": 10000
     },
     {
-      "id": "usr-1791859409835",
-      "name": "Dwin",
-      "email": "zsenyioredwin@gmail.com",
-      "barangay": "Barangay Manguiring",
-      "role": "mho",
-      "status": "Active",
-      "registeredDate": "2026-10-13",
-      "department": "Municipal Health Office",
-      "designation": "Nutrition Officer",
-      "initials": "DW",
-      "passwordHash": "ae5609f240fe663007a674177bb8c088988b078ddfcad06c0bc5c2fe8ac8aa95",
-      "passwordSalt": "56423b50d6a0482ded9231a9ae1b289a",
-      "passwordAlgo": "pbkdf2-sha256",
-      "passwordIterations": 10000,
-      "mustChangePassword": false
-    },
-    {
-      "id": "usr-1791867455992",
-      "name": "BB",
-      "email": "dd",
-      "barangay": "Barangay Belen",
+      "id": "usr-fd95e1b5012c",
+      "name": "Barawel Mark",
+      "email": "mark30@stbkey.com",
       "role": "parent",
+      "displayRole": "Parent/Guardian",
+      "relationship": "Father",
+      "location": "Zone 5, Belen",
+      "zone": "Zone 5",
+      "barangay": "Belen",
       "status": "Active",
-      "registeredDate": "2026-10-13",
-      "childId": "ch-1791867455992",
-      "childName": "ss",
-      "childAge": 18,
-      "childGender": "Male",
-      "childHeight": 75,
-      "childWeight": 9.5,
-      "nutritionalStatus": "Normal",
-      "initials": "BB",
-      "passwordHash": "d774e836b8824cd44f3f3f524a5c85eebee7dede7f32f70fac5098c399f50842",
-      "passwordSalt": "331d3928a066366d5d3d42a944818d7a",
+      "lastLogin": "Today",
+      "registeredDate": "2026-12-06",
+      "isSuperAdmin": false,
+      "mustChangePassword": false,
+      "passwordHash": "fee47b37a8cdec121ddd2c1d29943326f7a0d91291e2da8c796f19df2f316164",
+      "passwordSalt": "05a18badc07a71d7c89ff65d89bb191c",
       "passwordAlgo": "pbkdf2-sha256",
-      "passwordIterations": 10000,
-      "mustChangePassword": false
+      "passwordIterations": 10000
     },
     {
-      "id": "usr-1792047824592",
-      "name": "Mark Anthony",
-      "email": "makmak",
-      "barangay": "Barangay Manguiring",
+      "id": "usr-1796579314689",
+      "name": "Jessica",
+      "email": "mho@nutrilearn.phh",
       "role": "chw",
+      "displayRole": "Health Worker",
+      "location": "Zone 1, Belen",
+      "zone": "Zone 1",
+      "barangay": "Belen",
       "status": "Active",
-      "registeredDate": "2026-10-15",
-      "bhwId": "BHW-3836",
-      "initials": "MA",
-      "passwordHash": "62cddc6697e7b2807de3061ed6c839598cc8338f22a7962d305f62aeefd2a909",
-      "passwordSalt": "56235c1b0b2f8806d616f72032055157",
+      "lastLogin": "Never",
+      "registeredDate": "2026-12-06",
+      "mustChangePassword": false,
+      "passwordHash": "b51eb3db6ed847bd1d43859e82e39f93ace1b9853612ff8a61841b3bc423b945",
+      "passwordSalt": "e5af112b7ffe33bda31bae23d6bb8780",
       "passwordAlgo": "pbkdf2-sha256",
-      "passwordIterations": 10000,
-      "mustChangePassword": false
-    },
-    {
-      "id": "usr-1792052201194",
-      "name": "mama",
-      "email": "mama",
-      "barangay": "Barangay Manguiring",
-      "role": "parent",
-      "status": "Active",
-      "registeredDate": "2026-10-15",
-      "childId": "ch-1792052201194",
-      "childName": "aki",
-      "childAge": 35,
-      "childGender": "Male",
-      "childHeight": 75,
-      "childWeight": 9.5,
-      "nutritionalStatus": "Normal",
-      "initials": "MA",
-      "passwordHash": "cafa2cc3788ae183f3dc5d7a12b1e8d545dec97b120c18d609eb3cbb2b9118ab",
-      "passwordSalt": "7409c0b5400f250125998baeefa7ca82",
-      "passwordAlgo": "pbkdf2-sha256",
-      "passwordIterations": 10000,
-      "mustChangePassword": false
-    },
-    {
-      "id": "usr-1792628183620",
-      "name": "Van",
-      "email": "Van",
-      "barangay": "Barangay Manguiring",
-      "role": "mho",
-      "status": "Active",
-      "registeredDate": "2026-10-22",
-      "department": "Municipal Health Office",
-      "designation": "Nutrition Officer",
-      "initials": "VA",
-      "passwordHash": "79357c1e28c21dc08947e359299ecd247398e1b5dd7f0997cd456b601024bd5a",
-      "passwordSalt": "87ae084f4d068fad105436671b36534d",
-      "passwordAlgo": "pbkdf2-sha256",
-      "passwordIterations": 10000,
-      "mustChangePassword": false
-    },
-    {
-      "id": "usr-1792799105962",
-      "name": "Vane",
-      "email": "markfreelancer30@gmail.com",
-      "barangay": "Barangay Manguiring",
-      "role": "mho",
-      "status": "Active",
-      "registeredDate": "2026-10-23",
-      "department": "Municipal Health Office",
-      "designation": "Nutrition Officer",
-      "initials": "VA",
-      "passwordHash": "0f15462c315ec60c8cbf6a26d297692a6a848349a8a6515f3050ace76ef23039",
-      "passwordSalt": "890e70345c6ae9454d6d0c387a658457",
-      "passwordAlgo": "pbkdf2-sha256",
-      "passwordIterations": 10000,
-      "mustChangePassword": false
+      "passwordIterations": 10000
     }
   ],
   "modules": [
@@ -626,14 +488,14 @@
       "lastUpdated": "Aug 15, 2026",
       "status": "published",
       "duration": "15 mins",
-      "summary": "Master the critical clinical differences between stunting, wasting, underweight, and micronutrient deficiencies based on updated WHO standards.",
+      "summary": "Master the critical clinical differences between wasting, underweight, and micronutrient deficiencies based on updated WHO standards.",
       "recommendedFoods": "Malunggay, Nilagang Itlog, Monggo, Kalabasa, Dilaw na Camote",
       "feedingGuide": "Pakainin nang madalas gamit ang siksik-sustansyang pagkain. Isama ang berde at dilaw na gulay sa bawat pinggan.",
       "lessons": [
         {
-          "title": "Stunting vs Wasting: Understanding Growth Failure",
+          "title": "Wasting vs Underweight: Understanding Growth Failure",
           "icon": "\ud83d\udccf",
-          "content": "Stunting reflects chronic malnutrition affecting height-for-age, while wasting reflects acute recent weight loss.",
+          "content": "Wasting reflects acute recent weight loss, while underweight reflects low weight-for-age needing catch-up feeding.",
           "completed": false
         },
         {
@@ -745,9 +607,9 @@
           "completed": false
         },
         {
-          "title": "One Egg a Day: Proven Stunting Prevention",
+          "title": "One Egg a Day: Healthy Growth Support",
           "icon": "\ud83e\udd5a",
-          "content": "Clinical evidence on how 1 egg daily provides choline, DHA, and bioavailable protein for linear growth.",
+          "content": "Clinical evidence on how 1 egg daily provides choline, DHA, and bioavailable protein for healthy growth.",
           "completed": false
         },
         {
@@ -816,28 +678,28 @@
       ]
     },
     {
-      "id": "mod-stunting-2026",
+      "id": "mod-iycf-2026",
       "number": "Module 5",
-      "title": "WHO Updated Stunting Guidelines 2026",
+      "title": "WHO Updated Child Nutrition Guidelines 2026",
       "version": "v1.0",
       "lessonsCount": 3,
       "lastUpdated": "Aug 24, 2026",
       "status": "review",
       "duration": "20 mins",
-      "summary": "Comprehensive overview of the latest 2026 World Health Organization standards on community-level child stunting surveillance and intervention.",
+      "summary": "Comprehensive overview of the latest 2026 World Health Organization standards on community-level child nutrition surveillance and intervention.",
       "recommendedFoods": "Lipid-based Nutrient Supplements (LNS), Micronutrient Powder (MNP), Iron-fortified complementary foods",
-      "feedingGuide": "I-monitor ang length-for-age buwan-buwan. Agad na i-refer sa Rural Health Unit ang mga batang may severe linear faltering.",
+      "feedingGuide": "I-monitor ang timbang at MUAC buwan-buwan. Agad na i-refer sa Rural Health Unit ang mga batang nangangailangan ng atensyon.",
       "lessons": [
         {
           "title": "2026 Revised Anthropometric Screening Criteria",
           "icon": "\ud83d\udccb",
-          "content": "Precision cutoff points for length-for-age Z-scores and community height-board calibration requirements.",
+          "content": "Precision cutoff points for weight-for-age Z-scores and community MUAC triage requirements.",
           "completed": false
         },
         {
           "title": "Small-Quantity Lipid-Based Supplements (SQ-LNS)",
           "icon": "\ud83d\udc8a",
-          "content": "Evidence-backed supplementation protocols for infants aged 6-23 months at high stunting risk.",
+          "content": "Evidence-backed supplementation protocols for infants aged 6-23 months at nutritional risk.",
           "completed": false
         },
         {
@@ -854,7 +716,7 @@
       "id": "pgg-1",
       "parentName": "Maria Santos",
       "zone": "Zone 1",
-      "barangay": "Barangay Manguring",
+      "barangay": "Manguring",
       "childId": "ch-102",
       "childName": "Liam Santos",
       "childAgeMonths": 18,
@@ -867,116 +729,643 @@
         "mod-feeding",
         "mod-meals",
         "mod-habits"
-      ]
+      ],
+      "caseStatus": "Active",
+      "caseClosedDate": "",
+      "caseCloseNote": ""
     },
     {
-      "id": "pgg-2",
-      "parentName": "Rose Dela Cruz",
-      "zone": "Zone 3",
-      "barangay": "Barangay Manguring",
-      "childId": "ch-103",
-      "childName": "Sofia Dela Cruz",
+      "id": "pgg-1796578959693-0",
+      "parentName": "Mark Anthony Barawel",
+      "parentEmail": "mabbarawel@gbox.ncf.edu.phh",
+      "barangay": "Manguring",
+      "zone": "Zone 6",
+      "childId": "ch-1796578959692-0",
+      "childName": "Vane",
       "childAgeMonths": 24,
-      "status": "Critical",
-      "actionsTried": 1,
-      "actionsTotal": 5,
-      "lastActive": "3 days ago",
-      "assignedModules": [
-        "mod-malnutrition",
-        "mod-feeding",
-        "mod-meals"
-      ]
-    },
-    {
-      "id": "pgg-3",
-      "parentName": "Ana Reyes",
-      "zone": "Zone 5",
-      "barangay": "Barangay Manguring",
-      "childId": "ch-101",
-      "childName": "Miguel Reyes",
-      "childAgeMonths": 12,
-      "status": "Improving",
-      "actionsTried": 4,
-      "actionsTotal": 5,
-      "lastActive": "Yesterday",
-      "assignedModules": [
-        "mod-malnutrition",
-        "mod-feeding",
-        "mod-meals"
-      ]
-    },
-    {
-      "id": "pgg-4",
-      "parentName": "Linda Mendoza",
-      "zone": "Zone 1",
-      "barangay": "Barangay Manguring",
-      "childId": "ch-104",
-      "childName": "Isabella",
-      "childAgeMonths": 8,
       "status": "Stable",
-      "actionsTried": 2,
-      "actionsTotal": 5,
-      "lastActive": "2 days ago",
-      "assignedModules": [
-        "mod-malnutrition",
-        "mod-feeding"
-      ]
-    },
-    {
-      "id": "pgg-5",
-      "parentName": "Grace Tolentino",
-      "zone": "Zone 4",
-      "barangay": "Barangay Manguring",
-      "childId": "ch-105",
-      "childName": "Nathan",
-      "childAgeMonths": 36,
-      "status": "Critical",
       "actionsTried": 0,
-      "actionsTotal": 5,
-      "lastActive": "5 days ago",
-      "assignedModules": [
-        "mod-malnutrition",
-        "mod-meals"
-      ]
-    },
-    {
-      "id": "pgg-6",
-      "parentName": "Joanna Bautista",
-      "zone": "Zone 3",
-      "barangay": "Barangay Manguring",
-      "childId": "ch-106",
-      "childName": "Ella",
-      "childAgeMonths": 14,
-      "status": "Improving",
-      "actionsTried": 3,
       "actionsTotal": 5,
       "lastActive": "Today",
       "assignedModules": [
-        "mod-feeding",
-        "mod-meals"
+        "mod-malnutrition",
+        "mod-feeding"
+      ],
+      "actionsList": [
+        {
+          "title": "Serve malunggay with tonight's dinner",
+          "tried": false,
+          "date": null
+        },
+        {
+          "title": "Prepare a thick, nutrient-rich porridge",
+          "tried": false,
+          "date": null
+        },
+        {
+          "title": "Wash hands before the next meal",
+          "tried": false,
+          "date": null
+        },
+        {
+          "title": "Add an affordable local protein",
+          "tried": false,
+          "date": null
+        },
+        {
+          "title": "Offer a nutritious snack between meals",
+          "tried": false,
+          "date": null
+        }
       ]
     },
     {
-      "id": "pgg-7",
-      "parentName": "Cristina Vega",
+      "id": "pgg-1796579126722-0",
+      "parentName": "Barawel Mark",
+      "parentEmail": "mark30@stbkey.com",
+      "barangay": "Belen",
       "zone": "Zone 5",
-      "barangay": "Barangay Manguring",
-      "childId": "ch-107",
-      "childName": "Leon",
-      "childAgeMonths": 20,
+      "childId": "ch-1796579126722-0",
+      "childName": "Vanzssss",
+      "childAgeMonths": 24,
       "status": "Stable",
-      "actionsTried": 2,
+      "actionsTried": 0,
       "actionsTotal": 5,
-      "lastActive": "Yesterday",
+      "lastActive": "Today",
       "assignedModules": [
-        "mod-meals",
-        "mod-habits"
+        "mod-malnutrition",
+        "mod-feeding"
+      ],
+      "actionsList": [
+        {
+          "title": "Serve malunggay with tonight's dinner",
+          "tried": false,
+          "date": null
+        },
+        {
+          "title": "Prepare a thick, nutrient-rich porridge",
+          "tried": false,
+          "date": null
+        },
+        {
+          "title": "Wash hands before the next meal",
+          "tried": false,
+          "date": null
+        },
+        {
+          "title": "Add an affordable local protein",
+          "tried": false,
+          "date": null
+        },
+        {
+          "title": "Offer a nutritious snack between meals",
+          "tried": false,
+          "date": null
+        }
       ]
     }
   ],
   "activity_logs": [],
-  "correction_requests": [],
+  "correction_requests": [
+    {
+      "id": "cr-1796575270819",
+      "childId": "ch-4",
+      "childName": "Sam Santos",
+      "barangay": "Barangay Belen",
+      "assignedTo": "Nurse Ana Reyes",
+      "message": "Missing date of birth",
+      "requestedBy": "Dr. Jose Lim",
+      "requestedAt": "2026-12-06T16:41:10.819Z",
+      "status": "Open"
+    },
+    {
+      "id": "cr-1796575270250",
+      "childId": "ch-5",
+      "childName": "aki",
+      "barangay": "Barangay Manguiring",
+      "assignedTo": "Nurse Ana Reyes",
+      "message": "Missing date of birth",
+      "requestedBy": "Dr. Jose Lim",
+      "requestedAt": "2026-12-06T16:41:10.250Z",
+      "status": "Open"
+    },
+    {
+      "id": "cr-1796575269147",
+      "childId": "ch-6",
+      "childName": "Mark Anthony",
+      "barangay": "Barangay Manguring",
+      "assignedTo": "Nurse Ana Reyes",
+      "message": "Missing date of birth",
+      "requestedBy": "Dr. Jose Lim",
+      "requestedAt": "2026-12-06T16:41:09.147Z",
+      "status": "Resolved"
+    }
+  ],
   "audit_logs": [
+    {
+      "id": "aud-1796583309135",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Dr. Mark Barawel (mho) signed in",
+      "createdAt": "2026-12-06T18:55:09.135Z"
+    },
+    {
+      "id": "aud-1796583251348",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Nurse Ana Reyes (chw) signed in",
+      "createdAt": "2026-12-06T18:54:11.348Z"
+    },
+    {
+      "id": "aud-1796583235903",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Maria Santos (parent) signed in",
+      "createdAt": "2026-12-06T18:53:55.903Z"
+    },
+    {
+      "id": "aud-1796582662054",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Nurse Ana Reyes (chw) signed in",
+      "createdAt": "2026-12-06T18:44:22.054Z"
+    },
+    {
+      "id": "aud-1796582650434",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Dr. Mark Barawel (mho) signed in",
+      "createdAt": "2026-12-06T18:44:10.434Z"
+    },
+    {
+      "id": "aud-1796582105918",
+      "actor": "Nurse Ana Reyes",
+      "action": "Reactivated Case",
+      "category": "Case Graduation",
+      "details": "Restored Liam Santos to active monitoring",
+      "createdAt": "2026-12-06T18:35:05.918Z"
+    },
+    {
+      "id": "aud-1796581939554",
+      "actor": "Nurse Ana Reyes",
+      "action": "Marked Child Recovered",
+      "category": "Case Graduation",
+      "details": "Liam Santos graduated (Manguring)",
+      "createdAt": "2026-12-06T18:32:19.554Z"
+    },
+    {
+      "id": "aud-1796581691173",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Nurse Ana Reyes (chw) signed in",
+      "createdAt": "2026-12-06T18:28:11.173Z"
+    },
+    {
+      "id": "aud-1796581248062",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Dr. Mark Barawel (mho) signed in",
+      "createdAt": "2026-12-06T18:20:48.062Z"
+    },
+    {
+      "id": "aud-1796581240841",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Maria Santos (parent) signed in",
+      "createdAt": "2026-12-06T18:20:40.841Z"
+    },
+    {
+      "id": "aud-1796581185590",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Nurse Ana Reyes (chw) signed in",
+      "createdAt": "2026-12-06T18:19:45.590Z"
+    },
+    {
+      "id": "aud-1796581112327",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Dr. Mark Barawel (mho) signed in",
+      "createdAt": "2026-12-06T18:18:32.327Z"
+    },
+    {
+      "id": "aud-eeec0e16",
+      "actor": "Nurse Ana Reyes",
+      "action": "Archived Moved-Out Family",
+      "category": "Case Management",
+      "details": "Marked Temp Transfer Parent (Barangay Belen) as Moved Out of Municipality",
+      "createdAt": ""
+    },
+    {
+      "id": "aud-f6e4f911",
+      "actor": "Nurse Ana Reyes",
+      "action": "Transferred Family Barangay",
+      "category": "Case Management",
+      "details": "Transferred Temp Transfer Parent from Barangay Manguring to Zone 3, Barangay Belen",
+      "createdAt": ""
+    },
+    {
+      "id": "aud-1796579995021",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Nurse Ana Reyes (chw) signed in",
+      "createdAt": "2026-12-06T17:59:55.021Z"
+    },
+    {
+      "id": "aud-1796579947305",
+      "actor": "Dr. Mark Barawel",
+      "action": "Exported LGU Report",
+      "category": "Reporting",
+      "details": "Exported PDF/Print report (8 records)",
+      "createdAt": "2026-12-06T17:59:07.305Z"
+    },
+    {
+      "id": "aud-1796579415366",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Dr. Mark Barawel (mho) signed in",
+      "createdAt": "2026-12-06T17:50:15.366Z"
+    },
+    {
+      "id": "aud-1796579399540",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Dr. Mark Barawel (mho) signed in",
+      "createdAt": "2026-12-06T17:49:59.540Z"
+    },
+    {
+      "id": "aud-1796579345606",
+      "actor": "Jessica",
+      "action": "Password Updated",
+      "category": "Security",
+      "details": "Jessica completed first-login password change",
+      "createdAt": "2026-12-06T17:49:05.606Z"
+    },
+    {
+      "id": "aud-886ca051",
+      "actor": "Jessica",
+      "action": "Completed First-Login Password Change",
+      "category": "Security",
+      "details": "Jessica replaced their temporary password",
+      "createdAt": "2026-12-06T17:49:04.234Z"
+    },
+    {
+      "id": "aud-1796579331884",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Jessica (chw) signed in",
+      "createdAt": "2026-12-06T17:48:51.884Z"
+    },
+    {
+      "id": "aud-1796579315857",
+      "actor": "Dr. Jose Lim",
+      "action": "Created User Account",
+      "category": "User Management",
+      "details": "Created Jessica (Health Worker)",
+      "createdAt": "2026-12-06T17:48:35.857Z"
+    },
+    {
+      "id": "aud-1796579265521",
+      "actor": "Dr. Jose Lim",
+      "action": "Removed User Account",
+      "category": "User Management",
+      "details": "Removed Mabbarawel (mabbarawel@gbox.ncf.edu.ph)",
+      "createdAt": "2026-12-06T17:47:45.521Z"
+    },
+    {
+      "id": "aud-faac4d6c",
+      "actor": "usr-admin",
+      "action": "Removed User Account",
+      "category": "User Management",
+      "details": "Removed Mabbarawel (mabbarawel@gbox.ncf.edu.ph)",
+      "createdAt": ""
+    },
+    {
+      "id": "aud-1796579241860",
+      "actor": "Dr. Jose Lim",
+      "action": "Updated User Account",
+      "category": "User Management",
+      "details": "Updated Dr. Mark Barawel",
+      "createdAt": "2026-12-06T17:47:21.860Z"
+    },
+    {
+      "id": "aud-1796579219645",
+      "actor": "Dr. Jose Lim",
+      "action": "Removed User Account",
+      "category": "User Management",
+      "details": "Removed Rose Dela Cruz (rose.delacruz@nutrilearn.ph)",
+      "createdAt": "2026-12-06T17:46:59.645Z"
+    },
+    {
+      "id": "aud-6776aa06",
+      "actor": "usr-admin",
+      "action": "Removed User Account",
+      "category": "User Management",
+      "details": "Removed Rose Dela Cruz (rose.delacruz@nutrilearn.ph)",
+      "createdAt": ""
+    },
+    {
+      "id": "aud-1796579215476",
+      "actor": "Dr. Jose Lim",
+      "action": "Removed User Account",
+      "category": "User Management",
+      "details": "Removed Nurse Carla Lim (carla.lim@nutrilearn.ph)",
+      "createdAt": "2026-12-06T17:46:55.476Z"
+    },
+    {
+      "id": "aud-90acd662",
+      "actor": "usr-admin",
+      "action": "Removed User Account",
+      "category": "User Management",
+      "details": "Removed Nurse Carla Lim (carla.lim@nutrilearn.ph)",
+      "createdAt": ""
+    },
+    {
+      "id": "aud-1796579210918",
+      "actor": "Dr. Jose Lim",
+      "action": "Removed User Account",
+      "category": "User Management",
+      "details": "Removed Linda Mendoza (linda.mendoza@nutrilearn.ph)",
+      "createdAt": "2026-12-06T17:46:50.918Z"
+    },
+    {
+      "id": "aud-6ae0484f",
+      "actor": "usr-admin",
+      "action": "Removed User Account",
+      "category": "User Management",
+      "details": "Removed Linda Mendoza (linda.mendoza@nutrilearn.ph)",
+      "createdAt": ""
+    },
+    {
+      "id": "aud-1796579208391",
+      "actor": "Dr. Jose Lim",
+      "action": "Removed User Account",
+      "category": "User Management",
+      "details": "Removed Nurse Ben Cruz (ben.cruz@nutrilearn.ph)",
+      "createdAt": "2026-12-06T17:46:48.391Z"
+    },
+    {
+      "id": "aud-7cdfb620",
+      "actor": "usr-admin",
+      "action": "Removed User Account",
+      "category": "User Management",
+      "details": "Removed Nurse Ben Cruz (ben.cruz@nutrilearn.ph)",
+      "createdAt": ""
+    },
+    {
+      "id": "aud-1796579195857",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Dr. Jose Lim (mho) signed in",
+      "createdAt": "2026-12-06T17:46:35.857Z"
+    },
+    {
+      "id": "aud-1796579151934",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Nurse Ana Reyes (chw) signed in",
+      "createdAt": "2026-12-06T17:45:51.934Z"
+    },
+    {
+      "id": "aud-1796579082924",
+      "actor": "Dr. Jose Lim",
+      "action": "Added Barangay",
+      "category": "Barangay Management",
+      "details": "Added Belen (7 zones)",
+      "createdAt": "2026-12-06T17:44:42.924Z"
+    },
+    {
+      "id": "aud-1796579075375",
+      "actor": "Dr. Jose Lim",
+      "action": "Updated Barangay",
+      "category": "Barangay Management",
+      "details": "Updated Manguring (7 zones)",
+      "createdAt": "2026-12-06T17:44:35.375Z"
+    },
+    {
+      "id": "aud-1796579055275",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Dr. Jose Lim (mho) signed in",
+      "createdAt": "2026-12-06T17:44:15.275Z"
+    },
+    {
+      "id": "aud-1796579030103",
+      "actor": "Nurse Ana Reyes",
+      "action": "Updated Child Record",
+      "category": "Field Monitoring",
+      "details": "Updated Vane (9kg, 40cm)",
+      "createdAt": "2026-12-06T17:43:50.103Z"
+    },
+    {
+      "id": "aud-1796578981726",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Nurse Ana Reyes (chw) signed in",
+      "createdAt": "2026-12-06T17:43:01.726Z"
+    },
+    {
+      "id": "aud-1796578788815",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Maria Santos (parent) signed in",
+      "createdAt": "2026-12-06T17:39:48.815Z"
+    },
+    {
+      "id": "aud-f0d06dd9",
+      "actor": "usr-admin",
+      "action": "Removed User Account",
+      "category": "User Management",
+      "details": "Removed Dwin (zsenyioredwin@gmail.com)",
+      "createdAt": ""
+    },
+    {
+      "id": "aud-ab907ddb",
+      "actor": "usr-admin",
+      "action": "Removed User Account",
+      "category": "User Management",
+      "details": "Removed BB (dd)",
+      "createdAt": ""
+    },
+    {
+      "id": "aud-2eddac57",
+      "actor": "usr-admin",
+      "action": "Removed User Account",
+      "category": "User Management",
+      "details": "Removed Mark Anthony (makmak)",
+      "createdAt": ""
+    },
+    {
+      "id": "aud-95d6acce",
+      "actor": "usr-admin",
+      "action": "Removed User Account",
+      "category": "User Management",
+      "details": "Removed Van (van)",
+      "createdAt": ""
+    },
+    {
+      "id": "aud-4a3768ae",
+      "actor": "usr-admin",
+      "action": "Removed User Account",
+      "category": "User Management",
+      "details": "Removed mama (mama)",
+      "createdAt": ""
+    },
+    {
+      "id": "aud-1796575707534",
+      "actor": "Dr. Jose Lim",
+      "action": "Removed User Account",
+      "category": "User Management",
+      "details": "Removed Vane (markfreelancer30@gmail.com)",
+      "createdAt": "2026-12-06T16:48:27.534Z"
+    },
+    {
+      "id": "aud-1f74a112",
+      "actor": "usr-admin",
+      "action": "Removed User Account",
+      "category": "User Management",
+      "details": "Removed Vane (markfreelancer30@gmail.com)",
+      "createdAt": ""
+    },
+    {
+      "id": "aud-23367dd6",
+      "actor": "usr-admin",
+      "action": "Removed User Account",
+      "category": "User Management",
+      "details": "Removed Temp Verify Worker (tempverify@nutrilearn.ph)",
+      "createdAt": ""
+    },
+    {
+      "id": "aud-1796575370581",
+      "actor": "Dr. Jose Lim",
+      "action": "Account Status Changed",
+      "category": "User Management",
+      "details": "Vane set to Inactive",
+      "createdAt": "2026-12-06T16:42:50.581Z"
+    },
+    {
+      "id": "aud-1796575365624",
+      "actor": "Dr. Jose Lim",
+      "action": "Password Reset",
+      "category": "User Management",
+      "details": "Reset password for user usr-1792799105962",
+      "createdAt": "2026-12-06T16:42:45.624Z"
+    },
+    {
+      "id": "aud-1796575297234",
+      "actor": "Dr. Jose Lim",
+      "action": "Exported LGU Report",
+      "category": "Reporting",
+      "details": "Exported PDF/Print report (6 records)",
+      "createdAt": "2026-12-06T16:41:37.234Z"
+    },
+    {
+      "id": "aud-1796575291747",
+      "actor": "Dr. Jose Lim",
+      "action": "Exported LGU Report",
+      "category": "Reporting",
+      "details": "Exported PDF/Print report (6 records)",
+      "createdAt": "2026-12-06T16:41:31.747Z"
+    },
+    {
+      "id": "aud-1796575285147",
+      "actor": "Dr. Jose Lim",
+      "action": "Exported LGU Report",
+      "category": "Reporting",
+      "details": "Exported PDF/Print report (6 records)",
+      "createdAt": "2026-12-06T16:41:25.147Z"
+    },
+    {
+      "id": "aud-1796575277851",
+      "actor": "Dr. Jose Lim",
+      "action": "Exported LGU Report",
+      "category": "Reporting",
+      "details": "Exported PDF/Print report (6 records)",
+      "createdAt": "2026-12-06T16:41:17.851Z"
+    },
+    {
+      "id": "aud-1796575276027",
+      "actor": "Dr. Jose Lim",
+      "action": "Exported LGU CSV",
+      "category": "Reporting",
+      "details": "Exported CSV (6 records)",
+      "createdAt": "2026-12-06T16:41:16.027Z"
+    },
+    {
+      "id": "aud-1796575270834",
+      "actor": "Dr. Jose Lim",
+      "action": "Requested Data Correction",
+      "category": "Data Quality",
+      "details": "Flagged Sam Santos: Missing date of birth",
+      "createdAt": "2026-12-06T16:41:10.834Z"
+    },
+    {
+      "id": "aud-1796575270264",
+      "actor": "Dr. Jose Lim",
+      "action": "Requested Data Correction",
+      "category": "Data Quality",
+      "details": "Flagged aki: Missing date of birth",
+      "createdAt": "2026-12-06T16:41:10.264Z"
+    },
+    {
+      "id": "aud-1796575269171",
+      "actor": "Dr. Jose Lim",
+      "action": "Requested Data Correction",
+      "category": "Data Quality",
+      "details": "Flagged Mark Anthony: Missing date of birth",
+      "createdAt": "2026-12-06T16:41:09.171Z"
+    },
+    {
+      "id": "aud-1796575237858",
+      "actor": "Dr. Jose Lim",
+      "action": "Exported LGU Report",
+      "category": "Reporting",
+      "details": "Exported PDF/Print report (6 records)",
+      "createdAt": "2026-12-06T16:40:37.858Z"
+    },
+    {
+      "id": "aud-1796575190011",
+      "actor": "Dr. Jose Lim",
+      "action": "Exported LGU CSV",
+      "category": "Reporting",
+      "details": "Exported CSV (6 records)",
+      "createdAt": "2026-12-06T16:39:50.011Z"
+    },
+    {
+      "id": "aud-1796575184170",
+      "actor": "Dr. Jose Lim",
+      "action": "Exported LGU Report",
+      "category": "Reporting",
+      "details": "Exported PDF/Print report (6 records)",
+      "createdAt": "2026-12-06T16:39:44.170Z"
+    },
+    {
+      "id": "aud-1796575114052",
+      "actor": "System",
+      "action": "User Login",
+      "category": "Authentication",
+      "details": "Dr. Jose Lim (mho) signed in",
+      "createdAt": "2026-12-06T16:38:34.052Z"
+    },
     {
       "id": "aud-1795981080573",
       "actor": "System",
@@ -1061,13 +1450,17 @@
   "barangays": [
     {
       "id": "brgy-1",
-      "name": "Barangay Manguiring",
-      "created_at": "2026-08-01"
+      "name": "Manguring",
+      "municipality": "Calabanga, Camarines Sur",
+      "zoneCount": 7,
+      "createdAt": "2026-08-01"
     },
     {
-      "id": "brgy-2",
-      "name": "Barangay Belen",
-      "created_at": "2026-10-13"
+      "id": "brgy-1796579082370",
+      "name": "Belen",
+      "municipality": "Calabanga, Camarines Sur",
+      "zoneCount": 7,
+      "createdAt": "2026-12-06"
     }
   ]
 }

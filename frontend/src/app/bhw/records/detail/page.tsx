@@ -1,18 +1,25 @@
 'use client';
 
-import React, { Suspense } from 'react';
+import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-import { AlertTriangle, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { AlertTriangle, ArrowRightLeft, CheckCircle2, ChevronLeft, ChevronRight, Plus, RotateCcw } from 'lucide-react';
 import { MobileShell } from '@/components/MobileShell';
+import { RecoverChildModal, TransferFamilyModal } from '@/components/CaseLifecycleModals';
+import { normalizeBarangayName, sameBarangay } from '@/lib/barangayUtils';
 import { useNutri } from '@/lib/store';
 
 function ChildDetailInner() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const childId = searchParams.get('id') || 'ch-102';
-  const { childrenList, correctionRequests, resolveCorrectionRequest } = useNutri();
+  const { currentUser, childrenList, correctionRequests, resolveCorrectionRequest, markChildRecovered, reactivateChildCase } = useNutri();
+  const [recoverOpen, setRecoverOpen] = useState(false);
+  const [transferOpen, setTransferOpen] = useState(false);
 
-  const child = childrenList.find((c) => c.id === childId) || childrenList[0];
+  const bhwBarangay = normalizeBarangayName(currentUser?.barangay);
+  const scopedChildren = childrenList.filter((c) => sameBarangay(c.barangay, bhwBarangay));
+  const child = scopedChildren.find((c) => c.id === childId) || scopedChildren[0];
 
   if (!child) {
     return (
@@ -47,7 +54,7 @@ function ChildDetailInner() {
   const statusBadge =
     child.status === 'Normal' || child.status === 'Improved'
       ? 'badge-green'
-      : child.status === 'Stunted' || child.status === 'Wasted'
+      : child.status === 'Wasted'
       ? 'badge-red'
       : 'badge-amber';
 
@@ -136,6 +143,49 @@ function ChildDetailInner() {
             <Plus size={16} /> Log new measurement
           </Link>
 
+          {(child.caseStatus || 'Active') === 'Active' ? (
+            <div className="desktop-grid-2">
+              <button
+                type="button"
+                className="btn btn-soft btn-full"
+                onClick={() => setRecoverOpen(true)}
+              >
+                <CheckCircle2 size={16} /> Mark as Recovered
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline btn-full"
+                onClick={() => setTransferOpen(true)}
+              >
+                <ArrowRightLeft size={16} /> Transfer / Relocate Family
+              </button>
+            </div>
+          ) : (
+            <div className={child.caseStatus === 'Recovered' ? 'callout-mint' : 'callout-warm'} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ fontWeight: 700, fontSize: 13.5 }}>
+                Case Status: {child.caseStatus} {child.caseClosedDate ? `(${child.caseClosedDate})` : ''}
+              </div>
+              {child.caseCloseNote && <div style={{ fontSize: 12.5 }}>{child.caseCloseNote}</div>}
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={async () => {
+                    await reactivateChildCase(child.id);
+                  }}
+                >
+                  <RotateCcw size={14} /> Reactivate Case
+                </button>
+              </div>
+            </div>
+          )}
+
+          {child.transferredFrom && (
+            <div className="callout-mint" style={{ fontSize: 12.5 }}>
+              Transferred from <strong>{child.transferredFrom}</strong> {child.transferredAt ? `on ${child.transferredAt}` : ''}.
+            </div>
+          )}
+
           {/* Open Data Correction Requests */}
           {openCorrections.map((cr) => (
             <div key={cr.id} className="callout-warm" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -158,8 +208,8 @@ function ChildDetailInner() {
             <div style={{ fontWeight: 700, fontSize: 14.5 }}>WHO Growth &amp; Health Profile</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, fontSize: 13 }}>
               <div>
-                <div style={{ fontSize: 11.5, color: '#6C7D73' }}>Height-for-Age</div>
-                <div style={{ fontWeight: 700 }}>{child.hfaStatus || 'Normal'} ({child.heightCm} cm)</div>
+                <div style={{ fontSize: 11.5, color: '#6C7D73' }}>Height</div>
+                <div style={{ fontWeight: 700 }}>{child.heightCm ? `${child.heightCm} cm` : 'Not recorded'}</div>
               </div>
               <div>
                 <div style={{ fontSize: 11.5, color: '#6C7D73' }}>Weight-for-Age</div>
@@ -217,6 +267,26 @@ function ChildDetailInner() {
         )}
         </div>
       </div>
+
+      <RecoverChildModal
+        open={recoverOpen}
+        childName={child.name}
+        onClose={() => setRecoverOpen(false)}
+        onConfirm={async (closingNote) => {
+          await markChildRecovered(child.id, closingNote);
+          setRecoverOpen(false);
+          router.push('/bhw/records/');
+        }}
+      />
+
+      <TransferFamilyModal
+        open={transferOpen}
+        parentName={child.parentName}
+        parentUserId={child.parentUserId}
+        currentBarangay={normalizeBarangayName(child.barangay)}
+        onClose={() => setTransferOpen(false)}
+        onCompleted={() => router.push('/bhw/records/')}
+      />
     </MobileShell>
   );
 }

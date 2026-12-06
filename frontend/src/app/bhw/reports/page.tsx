@@ -4,41 +4,60 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, Printer, Send } from 'lucide-react';
 import { MobileShell } from '@/components/MobileShell';
-import { MANGURING_ZONES } from '@/lib/seedData';
+import {
+  getBarangayZoneCount,
+  getFullZonesForBarangay,
+  normalizeBarangayName,
+  sameBarangay,
+} from '@/lib/barangayUtils';
 import { useNutri } from '@/lib/store';
 
 export default function BhwReportsPage() {
-  const { currentUser, childrenList, reports, submitFieldReport } = useNutri();
+  const { currentUser, barangays, childrenList, reports, submitFieldReport } = useNutri();
+  const bhwBarangay = normalizeBarangayName(currentUser?.barangay);
+  const zoneCount = getBarangayZoneCount(bhwBarangay, barangays);
+  const allZonesLabel = `All Zones (1-${zoneCount})`;
+  const availableZones = getFullZonesForBarangay(bhwBarangay, barangays);
+
   const [period, setPeriod] = useState('August 2026');
-  const [zoneGroup, setZoneGroup] = useState('All Zones (1-6)');
+  const [zoneGroup, setZoneGroup] = useState(allZonesLabel);
   const [notes, setNotes] = useState('');
 
-  const scopedChildren = childrenList.filter((c) =>
-    zoneGroup === 'All Zones (1-6)' ? true : c.zone.includes(zoneGroup.split(',')[0])
-  );
+  const scopedChildren = childrenList.filter((c) => {
+    if (!sameBarangay(c.barangay, bhwBarangay)) return false;
+    return zoneGroup.startsWith('All Zones') ? true : c.zone.includes(zoneGroup.split(',')[0]);
+  });
+  const scopedReports = reports.filter((r) => sameBarangay(r.barangay, bhwBarangay));
 
   const total = scopedChildren.length;
-  const stunted = scopedChildren.filter((c) => c.status === 'Stunted').length;
-  const wasted = scopedChildren.filter((c) => c.status === 'Wasted').length;
-  const underweight = scopedChildren.filter((c) => c.status === 'Underweight' || c.status === 'At Risk').length;
-  const improved = scopedChildren.filter((c) => c.improved || c.status === 'Improved').length;
-  const stuntingRate = total ? `${((stunted / total) * 100).toFixed(1)}%` : '0.0%';
+  const wasted = scopedChildren.filter(
+    (c) => (c.caseStatus || 'Active') === 'Active' && c.status === 'Wasted'
+  ).length;
+  const underweight = scopedChildren.filter(
+    (c) =>
+      (c.caseStatus || 'Active') === 'Active' &&
+      (c.status === 'Underweight' || c.status === 'At Risk')
+  ).length;
+  const improved = scopedChildren.filter(
+    (c) => c.improved || c.status === 'Improved' || c.caseStatus === 'Recovered'
+  ).length;
+  const atRiskRate = total ? `${(((underweight + wasted) / total) * 100).toFixed(1)}%` : '0.0%';
 
   const handleSubmitReport = async (e: React.FormEvent) => {
     e.preventDefault();
     await submitFieldReport({
-      barangay: 'Barangay Manguring',
+      barangay: bhwBarangay,
       chwName: currentUser?.name || 'Nurse Ana Reyes',
       submittedDate: new Date().toISOString().split('T')[0],
       reportPeriod: period,
       childGroup: zoneGroup,
       totalChildren: total,
-      stuntedCount: stunted,
+      stuntedCount: 0,
       wastedCount: wasted,
       underweightCount: underweight,
       improvedCount: improved,
-      stuntingRate,
-      stuntingReductionAchieved: '-8.0%',
+      stuntingRate: '0.0%',
+      stuntingReductionAchieved: '0.0%',
       notes: notes.trim() || `Field report for ${zoneGroup} (${period}).`,
     });
     setNotes('');
@@ -80,10 +99,10 @@ export default function BhwReportsPage() {
         </div>
 
         <div className="field-group">
-          <label className="field-label">Child group / Manguring zone</label>
+          <label className="field-label">Child group / {bhwBarangay} zone</label>
           <select className="select" value={zoneGroup} onChange={(e) => setZoneGroup(e.target.value)}>
-            <option value="All Zones (1-6)">All Zones (1-6)</option>
-            {MANGURING_ZONES.map((z) => (
+            <option value={allZonesLabel}>{allZonesLabel}</option>
+            {availableZones.map((z) => (
               <option key={z} value={z}>{z}</option>
             ))}
           </select>
@@ -95,8 +114,8 @@ export default function BhwReportsPage() {
             <div className="font-display" style={{ fontSize: 20, fontWeight: 700 }}>{total}</div>
           </div>
           <div>
-            <div style={{ fontSize: 11.5, color: '#6C7D73' }}>Stunting rate</div>
-            <div className="font-display" style={{ fontSize: 20, fontWeight: 700 }}>{stuntingRate}</div>
+            <div style={{ fontSize: 11.5, color: '#6C7D73' }}>At-risk / Underweight rate</div>
+            <div className="font-display" style={{ fontSize: 20, fontWeight: 700 }}>{atRiskRate}</div>
           </div>
           <div>
             <div style={{ fontSize: 11.5, color: '#6C7D73' }}>At risk / Underweight</div>
@@ -137,7 +156,7 @@ export default function BhwReportsPage() {
           Submitted reports
         </h2>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {reports.map((rep) => (
+          {scopedReports.map((rep) => (
             <div key={rep.id} className="card card-pad">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontWeight: 700, fontSize: 14 }}>{rep.reportPeriod} · {rep.reportId}</span>

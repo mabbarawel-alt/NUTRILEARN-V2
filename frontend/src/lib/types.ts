@@ -45,7 +45,9 @@ export interface FollowUp {
   completedDate?: string;
 }
 
-export type ChildNutritionStatus = 'Normal' | 'At Risk' | 'Stunted' | 'Wasted' | 'Underweight' | 'Improved';
+export type ChildNutritionStatus = 'Normal' | 'At Risk' | 'Wasted' | 'Underweight' | 'Improved';
+
+export type CaseLifecycleStatus = 'Active' | 'Recovered' | 'Moved Out';
 
 export interface Child {
   id: string;
@@ -78,6 +80,11 @@ export interface Child {
   lastAssessed: string;
   nextFollowUpDate?: string;
   notes: string;
+  caseStatus?: CaseLifecycleStatus;
+  caseClosedDate?: string;
+  caseCloseNote?: string;
+  transferredFrom?: string;
+  transferredAt?: string;
   growthRecords?: GrowthRecord[];
   dewormingRecords?: DewormingRecord[];
   followUps?: FollowUp[];
@@ -108,6 +115,11 @@ export interface ParentGroupFamily {
   assignedModules: string[];
   actionsList: FamilyActionItem[];
   notes?: string;
+  caseStatus?: CaseLifecycleStatus;
+  caseClosedDate?: string;
+  caseCloseNote?: string;
+  transferredFrom?: string;
+  transferredAt?: string;
 }
 
 export interface LessonItem {
@@ -187,6 +199,20 @@ export interface MealItem {
   };
 }
 
+export interface Barangay {
+  id: string;
+  name: string;
+  municipality: string;
+  zoneCount: number;
+  createdAt?: string;
+}
+
+export interface RelayReceipt {
+  relayedBy: string;
+  relayedAt: string;
+  relayNote?: string;
+}
+
 export interface Announcement {
   id: string;
   title: string;
@@ -198,6 +224,8 @@ export interface Announcement {
   relayByDate: string;
   eventTime?: string;
   location?: string;
+  deliveryMode?: 'relay' | 'direct';
+  relayedBarangays?: Record<string, RelayReceipt>;
   status: 'pending' | 'relayed' | 'overdue';
   relayedBy?: string;
   relayedAt?: string;
@@ -215,12 +243,12 @@ export interface MonthlyReport {
   reportPeriod: string;
   childGroup: string;
   totalChildren: number;
-  stuntedCount: number;
+  stuntedCount?: number;
   wastedCount: number;
   underweightCount: number;
   improvedCount: number;
-  stuntingRate: string;
-  stuntingReductionAchieved: string;
+  stuntingRate?: string;
+  stuntingReductionAchieved?: string;
   overdueFollowUps?: number;
   status: 'Pending Review' | 'Verified & Approved' | 'Needs Revision';
   notes: string;

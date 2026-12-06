@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nutrilearn-next-v3.0.0';
+const CACHE_NAME = 'nutrilearn-next-v3.1.0';
 const CORE_SHELL = [
   '/',
   '/login/',
@@ -21,10 +21,12 @@ const CORE_SHELL = [
   '/admin/',
   '/admin/records/',
   '/admin/announcements/',
+  '/admin/announcements/edit/',
   '/admin/announcements/new/',
   '/admin/users/',
   '/admin/users/new/',
   '/admin/users/edit/',
+  '/admin/barangays/',
   '/admin/content/',
   '/admin/content/new/',
   '/admin/content/edit/',
@@ -57,21 +59,30 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
-  if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) return;
-  if (url.pathname.startsWith('/video/')) return;
+  if (url.origin === self.location.origin && (url.pathname.startsWith('/api/') || url.pathname === '/sw.js')) return;
 
   event.respondWith(
     fetch(event.request)
       .then((res) => {
         if (res && res.status === 200 && url.origin === self.location.origin) {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          const isNavigate = event.request.mode === 'navigate';
+          const contentType = res.headers.get('content-type') || '';
+          if (isNavigate) {
+            if (contentType.includes('text/html')) {
+              const copy = res.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(url.pathname, copy));
+            }
+          } else {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
         }
         return res;
       })
       .catch(async () => {
         const cached =
           (await caches.match(event.request)) ||
+          (await caches.match(url.pathname)) ||
           (await caches.match(event.request, { ignoreSearch: true }));
         if (cached) return cached;
         if (event.request.mode === 'navigate') {

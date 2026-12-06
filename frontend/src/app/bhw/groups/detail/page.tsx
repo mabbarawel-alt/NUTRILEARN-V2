@@ -2,29 +2,43 @@
 
 import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-import { ArrowRight, CheckCircle2, ChevronLeft } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { ArrowRight, ArrowRightLeft, CheckCircle2, ChevronLeft, RotateCcw } from 'lucide-react';
 import { MobileShell } from '@/components/MobileShell';
+import { RecoverChildModal, TransferFamilyModal } from '@/components/CaseLifecycleModals';
+import { normalizeBarangayName, sameBarangay } from '@/lib/barangayUtils';
 import { useNutri } from '@/lib/store';
 
 function GroupDetailInner() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const groupId = searchParams.get('id') || 'pgg-1';
   const {
+    currentUser,
     parentGroups,
     childrenList,
     modules,
     activityLogs,
     saveParentGroup,
     evaluateActivityLog,
+    markChildRecovered,
+    reactivateChildCase,
     showToast,
   } = useNutri();
+  const [recoverOpen, setRecoverOpen] = useState(false);
+  const [transferOpen, setTransferOpen] = useState(false);
 
-  const family = parentGroups.find((g) => g.id === groupId) || parentGroups[0];
-  const linkedChild =
-    childrenList.find((c) => c.id === family?.childId) ||
-    childrenList.find((c) => c.parentName.toLowerCase() === family?.parentName.toLowerCase()) ||
-    childrenList[1];
+  const bhwBarangay = normalizeBarangayName(currentUser?.barangay);
+  const scopedGroups = parentGroups.filter((g) => sameBarangay(g.barangay, bhwBarangay));
+  const family = scopedGroups.find((g) => g.id === groupId) || scopedGroups[0];
+  const linkedChild = family
+    ? childrenList.find((c) => c.id === family.childId) ||
+      childrenList.find(
+        (c) =>
+          sameBarangay(c.barangay, bhwBarangay) &&
+          c.parentName.toLowerCase() === family.parentName.toLowerCase()
+      )
+    : undefined;
 
   const [feedbackDrafts, setFeedbackDrafts] = useState<Record<string, string>>({});
 
@@ -156,6 +170,46 @@ function GroupDetailInner() {
             </Link>
           )}
 
+          {(family.caseStatus || 'Active') === 'Active' ? (
+            <div className="desktop-grid-2">
+              {linkedChild && (linkedChild.caseStatus || 'Active') === 'Active' && (
+                <button
+                  type="button"
+                  className="btn btn-soft btn-full"
+                  onClick={() => setRecoverOpen(true)}
+                >
+                  <CheckCircle2 size={15} /> Mark Child Recovered
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-outline btn-full"
+                onClick={() => setTransferOpen(true)}
+              >
+                <ArrowRightLeft size={15} /> Transfer / Relocate Family
+              </button>
+            </div>
+          ) : (
+            <div className={family.caseStatus === 'Recovered' ? 'callout-mint' : 'callout-warm'} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ fontWeight: 700, fontSize: 13.5 }}>
+                Archived Status: {family.caseStatus} {family.caseClosedDate ? `(${family.caseClosedDate})` : ''}
+              </div>
+              {family.caseCloseNote && <div style={{ fontSize: 12.5 }}>{family.caseCloseNote}</div>}
+              {linkedChild && (
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  style={{ width: 'fit-content' }}
+                  onClick={async () => {
+                    await reactivateChildCase(linkedChild.id);
+                  }}
+                >
+                  <RotateCcw size={14} /> Reactivate Case
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Assign Learning Modules (UC-11) */}
           <div className="card card-pad">
             <div style={{ fontWeight: 700, fontSize: 14.5, marginBottom: 4 }}>
@@ -276,6 +330,28 @@ function GroupDetailInner() {
         )}
         </div>
       </div>
+
+      {linkedChild && (
+        <RecoverChildModal
+          open={recoverOpen}
+          childName={linkedChild.name}
+          onClose={() => setRecoverOpen(false)}
+          onConfirm={async (closingNote) => {
+            await markChildRecovered(linkedChild.id, closingNote);
+            setRecoverOpen(false);
+            router.push('/bhw/groups/');
+          }}
+        />
+      )}
+
+      <TransferFamilyModal
+        open={transferOpen}
+        parentName={family.parentName}
+        parentUserId={linkedChild?.parentUserId}
+        currentBarangay={normalizeBarangayName(family.barangay || bhwBarangay)}
+        onClose={() => setTransferOpen(false)}
+        onCompleted={() => router.push('/bhw/groups/')}
+      />
     </MobileShell>
   );
 }

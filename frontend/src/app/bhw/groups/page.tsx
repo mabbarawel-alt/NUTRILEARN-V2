@@ -4,11 +4,13 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Plus, Search, X } from 'lucide-react';
 import { MobileShell } from '@/components/MobileShell';
+import { getShortZonesForBarangay, normalizeBarangayName, sameBarangay } from '@/lib/barangayUtils';
 import { useNutri } from '@/lib/store';
 
 export default function BhwGroupsPage() {
-  const { parentGroups, saveParentGroup, showToast } = useNutri();
+  const { currentUser, barangays, parentGroups, saveParentGroup, showToast } = useNutri();
   const [search, setSearch] = useState('');
+  const [caseView, setCaseView] = useState<'Active' | 'Archived'>('Active');
   const [filter, setFilter] = useState<'All' | 'Improving' | 'Stable' | 'Critical'>('All');
   const [modalOpen, setModalOpen] = useState(false);
 
@@ -17,14 +19,21 @@ export default function BhwGroupsPage() {
   const [childName, setChildName] = useState('');
   const [childAgeMonths, setChildAgeMonths] = useState('12');
 
+  const bhwBarangay = normalizeBarangayName(currentUser?.barangay);
+  const availableZones = getShortZonesForBarangay(bhwBarangay, barangays);
+  const barangayGroups = parentGroups.filter((g) => sameBarangay(g.barangay, bhwBarangay));
+  const activeGroups = barangayGroups.filter((g) => (g.caseStatus || 'Active') === 'Active');
+  const archivedGroups = barangayGroups.filter((g) => (g.caseStatus || 'Active') !== 'Active');
+  const scopedGroups = caseView === 'Active' ? activeGroups : archivedGroups;
+
   const counts = {
-    All: parentGroups.length,
-    Improving: parentGroups.filter((g) => g.status === 'Improving').length,
-    Stable: parentGroups.filter((g) => g.status === 'Stable').length,
-    Critical: parentGroups.filter((g) => g.status === 'Critical').length,
+    All: scopedGroups.length,
+    Improving: scopedGroups.filter((g) => g.status === 'Improving').length,
+    Stable: scopedGroups.filter((g) => g.status === 'Stable').length,
+    Critical: scopedGroups.filter((g) => g.status === 'Critical').length,
   };
 
-  const filtered = parentGroups.filter((g) => {
+  const filtered = scopedGroups.filter((g) => {
     if (filter !== 'All' && g.status !== filter) return false;
     if (search.trim()) {
       const q = search.trim().toLowerCase();
@@ -44,7 +53,7 @@ export default function BhwGroupsPage() {
     saveParentGroup({
       id: `pgg-${Date.now()}`,
       parentName: parentName.trim(),
-      barangay: 'Barangay Manguring',
+      barangay: bhwBarangay,
       zone,
       childName: childName.trim(),
       childAgeMonths: Number(childAgeMonths) || 12,
@@ -101,7 +110,24 @@ export default function BhwGroupsPage() {
         />
       </div>
 
-      {/* Filter Pills */}
+      {/* Case View Switch + Filter Pills */}
+      <div className="pill-tabs">
+        <button
+          type="button"
+          className={`pill-tab ${caseView === 'Active' ? 'active' : ''}`}
+          onClick={() => setCaseView('Active')}
+        >
+          Active ({activeGroups.length})
+        </button>
+        <button
+          type="button"
+          className={`pill-tab ${caseView === 'Archived' ? 'active' : ''}`}
+          onClick={() => setCaseView('Archived')}
+        >
+          Recovered / Relocated ({archivedGroups.length})
+        </button>
+      </div>
+
       <div className="pill-tabs">
         {(['All', 'Improving', 'Stable', 'Critical'] as const).map((tab) => (
           <button
@@ -116,7 +142,7 @@ export default function BhwGroupsPage() {
       </div>
 
       <div style={{ fontSize: 12.5, color: '#6C7D73' }}>
-        24 families · {parentGroups.length} assigned for follow-up
+        {bhwBarangay} · {scopedGroups.length} families enrolled for follow-up
       </div>
 
       {/* Family Cards */}
@@ -227,9 +253,9 @@ export default function BhwGroupsPage() {
                 />
               </div>
               <div className="field-group">
-                <label className="field-label">Manguring zone *</label>
+                <label className="field-label">{bhwBarangay} zone *</label>
                 <select className="select" value={zone} onChange={(e) => setZone(e.target.value)}>
-                  {['Zone 1', 'Zone 2', 'Zone 3', 'Zone 4', 'Zone 5', 'Zone 6'].map((z) => (
+                  {availableZones.map((z) => (
                     <option key={z} value={z}>{z}</option>
                   ))}
                 </select>

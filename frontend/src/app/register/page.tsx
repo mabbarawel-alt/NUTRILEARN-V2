@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, ChevronLeft, Plus, Users } from 'lucide-react';
 import { NutriLogo } from '@/components/NutriLogo';
-import { MANGURING_ZONES } from '@/lib/seedData';
+import { getBarangayZoneCount, getFullZonesForBarangay } from '@/lib/barangayUtils';
 import { useNutri } from '@/lib/store';
 import { computeAgeInMonths } from '@/lib/whoCalculator';
 
@@ -18,10 +18,11 @@ interface ChildFormEntry {
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { registerAccount } = useNutri();
+  const { barangays, registerAccount } = useNutri();
 
   const [step, setStep] = useState<1 | 2>(1);
   const [fullName, setFullName] = useState('');
+  const [barangay, setBarangay] = useState(barangays[0]?.name || 'Barangay Manguring');
   const [zone, setZone] = useState('');
   const [email, setEmail] = useState('');
   const [relationship, setRelationship] = useState('');
@@ -39,7 +40,7 @@ export default function RegisterPage() {
   const handleNextStep = (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (!fullName.trim() || !zone || !email.trim() || !relationship) {
+    if (!fullName.trim() || !barangay || !zone || !email.trim() || !relationship) {
       setError('Please complete all required account fields.');
       return;
     }
@@ -94,6 +95,7 @@ export default function RegisterPage() {
     const res = await registerAccount({
       role: 'parent',
       fullName,
+      barangay,
       zone,
       email,
       relationship,
@@ -211,7 +213,28 @@ export default function RegisterPage() {
 
             <div className="field-group">
               <label className="field-label">
-                Manguring zone <span className="req">*</span>
+                Barangay <span className="req">*</span>
+              </label>
+              <select
+                className="select"
+                value={barangay}
+                onChange={(e) => {
+                  setBarangay(e.target.value);
+                  setZone('');
+                }}
+                required
+              >
+                {barangays.map((b) => (
+                  <option key={b.id} value={b.name}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="field-group">
+              <label className="field-label">
+                Zone <span className="req">*</span>
               </label>
               <select
                 className="select"
@@ -220,13 +243,15 @@ export default function RegisterPage() {
                 required
               >
                 <option value="">Select a location</option>
-                {MANGURING_ZONES.map((z) => (
+                {getFullZonesForBarangay(barangay, barangays).map((z) => (
                   <option key={z} value={z}>
                     {z}
                   </option>
                 ))}
               </select>
-              <span className="field-hint">Zones 1–6, Barangay Manguring</span>
+              <span className="field-hint">
+                Zones 1–{getBarangayZoneCount(barangay, barangays)}, {barangay}
+              </span>
             </div>
 
             <div className="field-group">

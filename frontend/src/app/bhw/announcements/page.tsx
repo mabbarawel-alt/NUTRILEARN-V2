@@ -3,15 +3,26 @@
 import React, { useState } from 'react';
 import { ArrowRight, Calendar, Check, X } from 'lucide-react';
 import { MobileShell } from '@/components/MobileShell';
+import {
+  getRelayReceiptForBarangay,
+  isAnnouncementForBarangay,
+  normalizeBarangayName,
+} from '@/lib/barangayUtils';
 import { useNutri } from '@/lib/store';
 import { Announcement } from '@/lib/types';
 
 export default function BhwAnnouncementsPage() {
-  const { announcements, relayAnnouncement } = useNutri();
+  const { currentUser, announcements, relayAnnouncement } = useNutri();
   const [relayTarget, setRelayTarget] = useState<Announcement | null>(null);
   const [personalNote, setPersonalNote] = useState('');
 
-  const pendingCount = announcements.filter((a) => a.status !== 'relayed').length;
+  const bhwBarangay = normalizeBarangayName(currentUser?.barangay);
+  const scopedAnnouncements = announcements.filter((a) =>
+    isAnnouncementForBarangay(a, bhwBarangay)
+  );
+  const pendingCount = scopedAnnouncements.filter(
+    (a) => a.deliveryMode !== 'direct' && !getRelayReceiptForBarangay(a, bhwBarangay)
+  ).length;
 
   const handleConfirmRelay = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,8 +73,10 @@ export default function BhwAnnouncementsPage() {
 
       {/* Announcements List */}
       <div className="desktop-grid-2">
-        {announcements.map((ann) => {
-          const isRelayed = ann.status === 'relayed';
+        {scopedAnnouncements.map((ann) => {
+          const isDirect = ann.deliveryMode === 'direct';
+          const receipt = getRelayReceiptForBarangay(ann, bhwBarangay);
+          const isRelayed = Boolean(receipt);
           const catBadge =
             ann.category === 'Reminder' || ann.category === 'Update'
               ? 'badge-amber'
@@ -71,7 +84,7 @@ export default function BhwAnnouncementsPage() {
 
           return (
             <div key={ann.id} className="card card-pad">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
                 <div
                   style={{
                     width: 28,
@@ -87,6 +100,7 @@ export default function BhwAnnouncementsPage() {
                   <Calendar size={14} />
                 </div>
                 <span className={`badge ${catBadge}`}>{ann.category}</span>
+                {isDirect && <span className="badge badge-green">Direct to Parents</span>}
               </div>
 
               <div style={{ fontWeight: 700, fontSize: 15.5, color: '#17231C' }}>
@@ -104,7 +118,7 @@ export default function BhwAnnouncementsPage() {
                 {ann.eventDate} · Relay by {ann.relayByDate}
               </div>
 
-              {isRelayed ? (
+              {isDirect ? (
                 <div
                   style={{
                     display: 'inline-flex',
@@ -116,7 +130,21 @@ export default function BhwAnnouncementsPage() {
                     color: '#1B5E3F',
                   }}
                 >
-                  <Check size={15} /> Relayed to parents and guardians
+                  <Check size={15} /> Sent directly to {bhwBarangay} parents by Admin
+                </div>
+              ) : isRelayed ? (
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                    marginTop: 10,
+                    fontSize: 13,
+                    fontWeight: 700,
+                    color: '#1B5E3F',
+                  }}
+                >
+                  <Check size={15} /> Relayed to {bhwBarangay} parents and guardians
                 </div>
               ) : (
                 <button
@@ -125,7 +153,7 @@ export default function BhwAnnouncementsPage() {
                   style={{ marginTop: 12 }}
                   onClick={() => setRelayTarget(ann)}
                 >
-                  Relay to parents and guardians
+                  Relay to {bhwBarangay} parents
                 </button>
               )}
             </div>

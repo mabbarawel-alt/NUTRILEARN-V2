@@ -46,10 +46,10 @@ export default function AdminNewModulePage() {
 
   return (
     <AdminShell>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
         <div>
           <div className="eyebrow">ADMINISTRATOR</div>
-          <h1 className="page-title" style={{ fontSize: 30 }}>
+          <h1 className="page-title">
             New module
           </h1>
           <p className="page-subtitle">Set up the module and prepare it for review.</p>
@@ -60,7 +60,7 @@ export default function AdminNewModulePage() {
         </Link>
       </div>
 
-      <form onSubmit={handleSubmit} className="card card-pad-lg" style={{ maxWidth: 560, display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <form onSubmit={handleSubmit} className="card card-pad-lg" style={{ width: '100%', maxWidth: 560, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div className="field-group">
           <label className="field-label">
             Title <span className="req">*</span>

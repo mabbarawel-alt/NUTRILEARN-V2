@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import { MobileShell } from '@/components/MobileShell';
-import { MANGURING_ZONES } from '@/lib/seedData';
+import { getFullZonesForBarangay, normalizeBarangayName } from '@/lib/barangayUtils';
 import { useNutri } from '@/lib/store';
 import { Child, ChildNutritionStatus } from '@/lib/types';
 import { computeAgeInMonths, evaluateWhoAnthropometry, validateChildRecordInput } from '@/lib/whoCalculator';
@@ -15,7 +15,9 @@ function NewChildRecordInner() {
   const searchParams = useSearchParams();
   const editingId = searchParams.get('childId') || '';
 
-  const { currentUser, childrenList, saveChildRecord } = useNutri();
+  const { currentUser, barangays, childrenList, saveChildRecord } = useNutri();
+  const bhwBarangay = normalizeBarangayName(currentUser?.barangay);
+  const availableZones = getFullZonesForBarangay(bhwBarangay, barangays);
   const existingChild = editingId ? childrenList.find((c) => c.id === editingId) : undefined;
 
   const [parentName, setParentName] = useState(existingChild?.parentName || '');
@@ -120,7 +122,7 @@ function NewChildRecordInner() {
       parentUserId: existingChild?.parentUserId,
       parentName: parentName.trim(),
       parentPhone: existingChild?.parentPhone || '',
-      barangay: 'Barangay Manguring',
+      barangay: bhwBarangay,
       zone,
       heightCm: h,
       weightKg: w,
@@ -132,7 +134,12 @@ function NewChildRecordInner() {
       muacStatus: assessed.muacStatus,
       dewormingStatus,
       dewormingDate: dewormingDate || existingChild?.dewormingDate || '',
-      improved: finalStatus === 'Improved' || (existingChild?.status === 'Stunted' && finalStatus === 'Normal'),
+      improved:
+        finalStatus === 'Improved' ||
+        ((existingChild?.status === 'At Risk' ||
+          existingChild?.status === 'Underweight' ||
+          existingChild?.status === 'Wasted') &&
+          finalStatus === 'Normal'),
       submittedBy: currentUser?.name || 'Nurse Ana Reyes',
       lastAssessed: today,
       notes: notes.trim() || existingChild?.notes || '',
@@ -193,7 +200,7 @@ function NewChildRecordInner() {
 
             <div className="field-group">
               <label className="field-label">
-                Manguring zone <span className="req">*</span>
+                {bhwBarangay} zone <span className="req">*</span>
               </label>
               <select
                 className="select"
@@ -202,10 +209,11 @@ function NewChildRecordInner() {
                 required
               >
                 <option value="">Select a zone</option>
-                {MANGURING_ZONES.map((z) => (
+                {availableZones.map((z) => (
                   <option key={z} value={z}>{z}</option>
                 ))}
               </select>
+              <span className="field-hint">Assigned barangay: {bhwBarangay}</span>
             </div>
           </div>
         </div>
@@ -375,7 +383,6 @@ function NewChildRecordInner() {
                 <option value="">Select status</option>
                 <option value="Normal">Normal</option>
                 <option value="At Risk">At risk</option>
-                <option value="Stunted">Stunted</option>
                 <option value="Underweight">Underweight</option>
                 <option value="Wasted">Wasted</option>
                 <option value="Improved">Improved</option>

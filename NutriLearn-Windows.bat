@@ -37,20 +37,19 @@ if exist "%LOCALAPPDATA%\Python\bin\python.exe" (
 if defined PYTHON_CMD (
     "%PYTHON_CMD%" -c "import uvicorn" >nul 2>&1
     if %ERRORLEVEL% equ 0 (
-        echo [OK] FastAPI Backend runtime ready. Launching full backend on port %PORT%...
+        echo [OK] FastAPI Backend runtime ready. Launching NutriLearn on port %PORT%...
         start /B "" "%PYTHON_CMD%" -m uvicorn main:app --port %PORT% >nul 2>&1
         set TARGET_URL=http://localhost:%PORT%/
     ) else (
-        echo [OK] Python runtime detected. Starting local server on port 8089...
-        start /B "" "%PYTHON_CMD%" server.py >nul 2>&1
-        set TARGET_URL=http://localhost:8089/
+        echo [ERROR] uvicorn is not installed in "%PYTHON_CMD%". Run: pip install -r requirements.txt
+        pause
+        exit /b 1
     )
     timeout /t 1 /nobreak >nul
 ) else (
-    echo [INFO] Python runtime not detected. Launching PowerShell HTTP server on port 8080...
-    start /B powershell -NoProfile -ExecutionPolicy Bypass -File .\server.ps1 >nul 2>&1
-    set TARGET_URL=http://localhost:8080/index.html
-    timeout /t 1 /nobreak >nul
+    echo [ERROR] Python runtime not detected. Please install Python 3.11+ and dependencies from requirements.txt.
+    pause
+    exit /b 1
 )
 
 :: Try to launch with Microsoft Edge in app standalone mode

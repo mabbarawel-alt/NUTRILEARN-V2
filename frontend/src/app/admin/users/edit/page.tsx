@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
+import { getShortZonesForBarangay, normalizeBarangayName } from '@/lib/barangayUtils';
 import { useNutri } from '@/lib/store';
 import { UserRole } from '@/lib/types';
 
@@ -12,7 +13,7 @@ function EditUserInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const userId = searchParams.get('id') || '';
-  const { currentUser, users, saveUserAccount } = useNutri();
+  const { currentUser, users, barangays, saveUserAccount } = useNutri();
   const isSuperAdmin = Boolean(currentUser?.isSuperAdmin);
 
   const target = users.find((u) => u.id === userId) || users[0];
@@ -21,6 +22,7 @@ function EditUserInner() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<UserRole>('chw');
+  const [barangay, setBarangay] = useState('Barangay Manguring');
   const [zone, setZone] = useState('Zone 1');
 
   useEffect(() => {
@@ -28,8 +30,11 @@ function EditUserInner() {
     setName(target.name);
     setEmail(target.email);
     setRole(target.role);
+    setBarangay(normalizeBarangayName(target.barangay));
     setZone(target.zone || target.location.split(',')[0].trim() || 'Zone 1');
   }, [target]);
+
+  const availableZones = getShortZonesForBarangay(barangay, barangays);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,11 +45,12 @@ function EditUserInner() {
         name: name.trim(),
         email: email.trim().toLowerCase(),
         role,
+        barangay: role === 'mho' ? 'All Barangays' : barangay,
         zone: role === 'mho' ? 'All Zones' : zone,
         location:
           role === 'mho'
-            ? 'Barangay Manguring Health Office'
-            : `${zone}, Barangay Manguring`,
+            ? 'Municipal Health Office, Calabanga'
+            : `${zone}, ${barangay}`,
       },
       false
     );
@@ -53,10 +59,10 @@ function EditUserInner() {
 
   return (
     <AdminShell>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
         <div>
           <div className="eyebrow">ADMINISTRATOR</div>
-          <h1 className="page-title" style={{ fontSize: 30 }}>
+          <h1 className="page-title">
             Edit user
           </h1>
           <p className="page-subtitle">Set the user&apos;s role and location.</p>
@@ -68,11 +74,11 @@ function EditUserInner() {
       </div>
 
       {isRestricted ? (
-        <div className="callout-red" style={{ maxWidth: 540 }}>
+        <div className="callout-red" style={{ width: '100%', maxWidth: 540 }}>
           Only the Super Admin can modify Administrator accounts.
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="card card-pad-lg" style={{ maxWidth: 540, display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <form onSubmit={handleSubmit} className="card card-pad-lg" style={{ width: '100%', maxWidth: 540, display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div className="field-group">
             <label className="field-label">
               Full name <span className="req">*</span>
@@ -116,20 +122,40 @@ function EditUserInner() {
           </div>
 
           {role !== 'mho' && (
-            <div className="field-group">
-              <label className="field-label">
-                Manguring zone <span className="req">*</span>
-              </label>
-              <select
-                className="select"
-                value={zone}
-                onChange={(e) => setZone(e.target.value)}
-              >
-                {['Zone 1', 'Zone 2', 'Zone 3', 'Zone 4', 'Zone 5', 'Zone 6'].map((z) => (
-                  <option key={z} value={z}>{z}</option>
-                ))}
-              </select>
-            </div>
+            <>
+              <div className="field-group">
+                <label className="field-label">
+                  Assigned Barangay <span className="req">*</span>
+                </label>
+                <select
+                  className="select"
+                  value={barangay}
+                  onChange={(e) => {
+                    setBarangay(e.target.value);
+                    setZone('Zone 1');
+                  }}
+                >
+                  {barangays.map((b) => (
+                    <option key={b.id} value={b.name}>{b.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="field-group">
+                <label className="field-label">
+                  Zone <span className="req">*</span>
+                </label>
+                <select
+                  className="select"
+                  value={zone}
+                  onChange={(e) => setZone(e.target.value)}
+                >
+                  {availableZones.map((z) => (
+                    <option key={z} value={z}>{z}</option>
+                  ))}
+                </select>
+              </div>
+            </>
           )}
 
           <div style={{ marginTop: 6 }}>

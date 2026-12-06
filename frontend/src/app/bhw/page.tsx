@@ -12,11 +12,18 @@ import {
   Users,
 } from 'lucide-react';
 import { MobileShell } from '@/components/MobileShell';
+import {
+  getRelayReceiptForBarangay,
+  isAnnouncementForBarangay,
+  normalizeBarangayName,
+  sameBarangay,
+} from '@/lib/barangayUtils';
 import { useNutri } from '@/lib/store';
 
 export default function BhwDashboardPage() {
   const {
     currentUser,
+    childrenList,
     parentGroups,
     announcements,
     reports,
@@ -24,26 +31,64 @@ export default function BhwDashboardPage() {
     activityLogs,
   } = useNutri();
 
-  const pendingRelayCount = announcements.filter((a) => a.status !== 'relayed').length;
-  const totalFamilies = Math.max(24, parentGroups.length);
-  const criticalCount = parentGroups.filter((g) => g.status === 'Critical').length;
-  const improvingCount = parentGroups.filter((g) => g.status === 'Improving').length;
-  const openCorrections = correctionRequests.filter((r) => r.status === 'Open');
+  const bhwBarangay = normalizeBarangayName(currentUser?.barangay);
+  const isManguring = sameBarangay(bhwBarangay, 'Barangay Manguring');
 
-  const recentFeed = [
-    { title: 'Rose Dela Cruz missed 3 lessons', time: '2h ago' },
-    {
-      title: activityLogs[0]
-        ? `${activityLogs[0].parentName} tried a feeding activity`
-        : 'Ana Reyes tried a feeding activity',
-      time: 'Yesterday',
-    },
-    {
-      title: reports[0] ? `Monthly report (${reports[0].reportPeriod}) logged` : 'Monthly report submitted',
-      time: '2 days ago',
-    },
-    { title: "Grace Tolentino hasn't logged in", time: '5 days ago' },
-  ];
+  const allBarangayGroups = parentGroups.filter((g) => sameBarangay(g.barangay, bhwBarangay));
+  const scopedGroups = allBarangayGroups.filter((g) => (g.caseStatus || 'Active') === 'Active');
+  const recoveredChildCount = childrenList.filter(
+    (c) => sameBarangay(c.barangay, bhwBarangay) && c.caseStatus === 'Recovered'
+  ).length;
+  const scopedAnnouncements = announcements.filter((a) => isAnnouncementForBarangay(a, bhwBarangay));
+  const scopedReports = reports.filter((r) => sameBarangay(r.barangay, bhwBarangay));
+  const scopedLogs = activityLogs.filter(
+    (l) => !l.zone || l.zone.toLowerCase().includes(bhwBarangay.toLowerCase()) || isManguring
+  );
+
+  const pendingRelayCount = scopedAnnouncements.filter(
+    (a) => a.deliveryMode !== 'direct' && !getRelayReceiptForBarangay(a, bhwBarangay)
+  ).length;
+  const totalFamilies = isManguring
+    ? Math.max(0, 24 - recoveredChildCount - allBarangayGroups.filter((g) => g.caseStatus === 'Moved Out').length)
+    : scopedGroups.length;
+  const criticalCount = scopedGroups.filter((g) => g.status === 'Critical').length;
+  const improvingCount = scopedGroups.filter((g) => g.status === 'Improving').length;
+  const improvingDisplay = isManguring
+    ? 14 + Math.max(0, improvingCount - 3) + recoveredChildCount
+    : improvingCount + recoveredChildCount;
+  const openCorrections = correctionRequests.filter(
+    (r) =>
+      r.status === 'Open' &&
+      childrenList.some((c) => c.id === r.childId && sameBarangay(c.barangay, bhwBarangay))
+  );
+
+  const recentFeed = isManguring
+    ? [
+        { title: 'Rose Dela Cruz missed 3 lessons', time: '2h ago' },
+        {
+          title: scopedLogs[0]
+            ? `${scopedLogs[0].parentName} tried a feeding activity`
+            : 'Ana Reyes tried a feeding activity',
+          time: 'Yesterday',
+        },
+        {
+          title: scopedReports[0]
+            ? `Monthly report (${scopedReports[0].reportPeriod}) logged`
+            : 'Monthly report submitted',
+          time: '2 days ago',
+        },
+        { title: "Grace Tolentino hasn't logged in", time: '5 days ago' },
+      ]
+    : [
+        ...scopedGroups.slice(0, 3).map((g) => ({
+          title: `${g.parentName} (${g.childName}) enrolled in ${g.zone}`,
+          time: g.lastActive,
+        })),
+        ...scopedReports.slice(0, 1).map((r) => ({
+          title: `Monthly report (${r.reportPeriod}) logged`,
+          time: r.submittedDate,
+        })),
+      ];
 
   return (
     <MobileShell role="chw">
@@ -54,7 +99,9 @@ export default function BhwDashboardPage() {
         <h1 className="page-title">
           Good morning, {currentUser?.name.replace(/^Nurse\s+/i, 'Nurse ') || 'Nurse Ana'}
         </h1>
-        <p className="page-subtitle">Manguring Health Center · Zone 2, Calabanga</p>
+        <p className="page-subtitle">
+          {bhwBarangay} Health Center · {currentUser?.zone || 'Zone Station'}, Calabanga
+        </p>
       </div>
 
       {/* Notices Relay Alert Banner */}
@@ -126,10 +173,10 @@ export default function BhwDashboardPage() {
 
         <div className="card card-pad">
           <div className="font-display" style={{ fontSize: 24, fontWeight: 700 }}>
-            {14 + Math.max(0, improvingCount - 3)}
+            {improvingDisplay}
           </div>
-          <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>Improving</div>
-          <div style={{ fontSize: 11.5, color: '#6C7D73' }}>On the right track</div>
+          <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>Improving / Recovered</div>
+          <div style={{ fontSize: 11.5, color: '#6C7D73' }}>{recoveredChildCount} graduated</div>
         </div>
 
         <Link
@@ -138,7 +185,7 @@ export default function BhwDashboardPage() {
           style={{ background: '#FEF7E6', borderColor: '#F4DFB0', display: 'block' }}
         >
           <div className="font-display" style={{ fontSize: 24, fontWeight: 700, color: '#C47A16' }}>
-            2
+            {isManguring ? 2 : scopedReports.length === 0 ? 1 : 0}
           </div>
           <div style={{ fontSize: 13, fontWeight: 700, color: '#8A5309', marginTop: 2 }}>
             Reports due
@@ -276,23 +323,29 @@ export default function BhwDashboardPage() {
             Recent activity
           </h2>
           <div className="card" style={{ padding: '4px 16px' }}>
-            {recentFeed.map((item, idx) => (
-              <div
-                key={idx}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 10,
-                  padding: '12px 0',
-                  borderBottom: idx < recentFeed.length - 1 ? '1px solid #EEF3EF' : 'none',
-                  fontSize: 13,
-                }}
-              >
-                <span style={{ color: '#17231C', fontWeight: 500 }}>{item.title}</span>
-                <span style={{ color: '#6C7D73', fontSize: 12, whiteSpace: 'nowrap' }}>{item.time}</span>
+            {recentFeed.length === 0 ? (
+              <div style={{ padding: '16px 0', fontSize: 13, color: '#6C7D73' }}>
+                No activity recorded in {bhwBarangay} yet.
               </div>
-            ))}
+            ) : (
+              recentFeed.map((item, idx) => (
+                <div
+                  key={idx}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    padding: '12px 0',
+                    borderBottom: idx < recentFeed.length - 1 ? '1px solid #EEF3EF' : 'none',
+                    fontSize: 13,
+                  }}
+                >
+                  <span style={{ color: '#17231C', fontWeight: 500 }}>{item.title}</span>
+                  <span style={{ color: '#6C7D73', fontSize: 12, whiteSpace: 'nowrap' }}>{item.time}</span>
+                </div>
+              ))
+            )}
           </div>
         </div>
       </div>

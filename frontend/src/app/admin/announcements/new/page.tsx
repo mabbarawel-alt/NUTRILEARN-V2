@@ -5,16 +5,18 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, ChevronRight } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
-import { MANGURING_ZONES } from '@/lib/seedData';
+import { getShortZonesForBarangay } from '@/lib/barangayUtils';
 import { useNutri } from '@/lib/store';
 import { Announcement } from '@/lib/types';
 
 export default function AdminNewAnnouncementPage() {
   const router = useRouter();
-  const { createAnnouncement } = useNutri();
+  const { barangays, createAnnouncement } = useNutri();
 
   const [type, setType] = useState<Announcement['category']>('Meeting');
-  const [targetZone, setTargetZone] = useState('All zones, Barangay Manguring');
+  const [targetBarangay, setTargetBarangay] = useState('All Barangays');
+  const [targetZone, setTargetZone] = useState('All zones');
+  const [deliveryMode, setDeliveryMode] = useState<'relay' | 'direct'>('relay');
   const [title, setTitle] = useState('');
   const [details, setDetails] = useState('');
   const [eventDate, setEventDate] = useState('');
@@ -22,14 +24,24 @@ export default function AdminNewAnnouncementPage() {
   const [eventTime, setEventTime] = useState('');
   const [venue, setVenue] = useState('');
 
+  const availableZones =
+    targetBarangay === 'All Barangays' ? [] : getShortZonesForBarangay(targetBarangay, barangays);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !details.trim() || !eventDate || !relayDeadline) return;
+    const zoneLabel =
+      targetBarangay === 'All Barangays'
+        ? 'All zones, All Barangays'
+        : targetZone === 'All zones'
+        ? `All zones, ${targetBarangay}`
+        : `${targetZone}, ${targetBarangay}`;
     await createAnnouncement({
       title: title.trim(),
       category: type,
-      targetZones: targetZone,
-      barangay: 'Barangay Manguring',
+      targetZones: zoneLabel,
+      barangay: targetBarangay,
+      deliveryMode,
       content: details.trim(),
       eventDate,
       relayByDate: relayDeadline,
@@ -41,10 +53,10 @@ export default function AdminNewAnnouncementPage() {
 
   return (
     <AdminShell>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
         <div>
           <div className="eyebrow">ADMINISTRATOR</div>
-          <h1 className="page-title" style={{ fontSize: 30 }}>
+          <h1 className="page-title">
             New announcement
           </h1>
           <p className="page-subtitle">Post an official notice and set the deadline for Health Workers to relay it.</p>
@@ -81,8 +93,8 @@ export default function AdminNewAnnouncementPage() {
         <span>Parents/Guardians · See the notice</span>
       </div>
 
-      <form onSubmit={handleSubmit} className="card card-pad-lg" style={{ maxWidth: 640, display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+      <form onSubmit={handleSubmit} className="card card-pad-lg" style={{ width: '100%', maxWidth: 640, display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="desktop-grid-2">
           <div className="field-group">
             <label className="field-label">
               Type <span className="req">*</span>
@@ -100,17 +112,55 @@ export default function AdminNewAnnouncementPage() {
           </div>
 
           <div className="field-group">
+            <label className="field-label">Target barangay</label>
+            <select
+              className="select"
+              value={targetBarangay}
+              onChange={(e) => {
+                setTargetBarangay(e.target.value);
+                setTargetZone('All zones');
+              }}
+            >
+              <option value="All Barangays">All Barangays</option>
+              {barangays.map((b) => (
+                <option key={b.id} value={b.name}>{b.name}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="desktop-grid-2">
+          <div className="field-group">
             <label className="field-label">Target zone</label>
             <select
               className="select"
               value={targetZone}
               onChange={(e) => setTargetZone(e.target.value)}
             >
-              <option value="All zones, Barangay Manguring">All zones, Barangay Manguring</option>
-              {MANGURING_ZONES.map((z) => (
+              <option value="All zones">
+                {targetBarangay === 'All Barangays' ? 'All zones (Municipal-wide)' : `All zones, ${targetBarangay}`}
+              </option>
+              {availableZones.map((z) => (
                 <option key={z} value={z}>{z}</option>
               ))}
             </select>
+          </div>
+
+          <div className="field-group">
+            <label className="field-label">Delivery mode</label>
+            <select
+              className="select"
+              value={deliveryMode}
+              onChange={(e) => setDeliveryMode(e.target.value as 'relay' | 'direct')}
+            >
+              <option value="relay">Via Health Worker Relay</option>
+              <option value="direct">Direct to Parents / Guardians</option>
+            </select>
+            <span className="field-hint">
+              {deliveryMode === 'direct'
+                ? 'Appears immediately on Parents’ dashboards in the target barangay.'
+                : 'Health Workers in the target barangay review and relay to Parents.'}
+            </span>
           </div>
         </div>
 
@@ -141,7 +191,7 @@ export default function AdminNewAnnouncementPage() {
           />
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        <div className="desktop-grid-2">
           <div className="field-group">
             <label className="field-label">
               Date <span className="req">*</span>
@@ -193,7 +243,7 @@ export default function AdminNewAnnouncementPage() {
 
         <div style={{ marginTop: 6 }}>
           <button type="submit" className="btn btn-primary">
-            Post to Health Workers <ArrowRight size={15} />
+            {deliveryMode === 'direct' ? 'Publish directly to Parents' : 'Post to Health Workers'} <ArrowRight size={15} />
           </button>
         </div>
       </form>

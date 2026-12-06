@@ -10,6 +10,7 @@ import {
   FileBarChart2,
   Home,
   LogOut,
+  MapPin,
   Megaphone,
   Monitor,
   Plus,
@@ -79,6 +80,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     { href: '/admin/records/', label: 'Field Records', icon: ClipboardList, match: (p: string) => p.startsWith('/admin/records') },
     { href: '/admin/announcements/', label: 'Announcements', icon: Megaphone, match: (p: string) => p.startsWith('/admin/announcements') },
     { href: '/admin/users/', label: 'Users', icon: Users, match: (p: string) => p.startsWith('/admin/users') },
+    { href: '/admin/barangays/', label: 'Barangays', icon: MapPin, match: (p: string) => p.startsWith('/admin/barangays') },
     { href: '/admin/content/', label: 'Content', icon: BookOpen, match: (p: string) => p.startsWith('/admin/content') },
     { href: '/admin/reports/', label: 'Reports', icon: FileBarChart2, match: (p: string) => p.startsWith('/admin/reports') },
   ];
@@ -272,6 +274,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               right: 14,
               zIndex: 50,
               width: 240,
+              maxWidth: 'calc(100vw - 28px)',
               padding: 12,
               boxShadow: '0 12px 28px rgba(20, 48, 34, 0.14)',
             }}
@@ -281,6 +284,40 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <div style={{ fontSize: 12, color: '#6C7D73' }}>Barangay Manguring Health Office</div>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 8 }}>
+              <Link
+                href="/admin/announcements/new/"
+                onClick={() => setMenuOpen(false)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '8px 10px',
+                  borderRadius: 8,
+                  fontSize: 13,
+                  fontWeight: 600,
+                  background: '#1B5E3F',
+                  color: '#FFFFFF',
+                }}
+              >
+                <Plus size={15} /> New announcement
+              </Link>
+              <Link
+                href="/admin/barangays/"
+                onClick={() => setMenuOpen(false)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '8px 10px',
+                  borderRadius: 8,
+                  fontSize: 13,
+                  fontWeight: 600,
+                  background: pathname.startsWith('/admin/barangays') ? '#E6F4EC' : 'transparent',
+                  color: pathname.startsWith('/admin/barangays') ? '#1B5E3F' : '#17231C',
+                }}
+              >
+                <MapPin size={15} /> Barangays
+              </Link>
               <Link
                 href="/admin/content/"
                 onClick={() => setMenuOpen(false)}
@@ -292,7 +329,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   borderRadius: 8,
                   fontSize: 13,
                   fontWeight: 600,
-                  color: '#17231C',
+                  background: pathname.startsWith('/admin/content') ? '#E6F4EC' : 'transparent',
+                  color: pathname.startsWith('/admin/content') ? '#1B5E3F' : '#17231C',
                 }}
               >
                 <BookOpen size={15} /> Content Management
@@ -308,7 +346,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   borderRadius: 8,
                   fontSize: 13,
                   fontWeight: 600,
-                  color: '#17231C',
+                  background: pathname.startsWith('/admin/reports') ? '#E6F4EC' : 'transparent',
+                  color: pathname.startsWith('/admin/reports') ? '#1B5E3F' : '#17231C',
                 }}
               >
                 <FileBarChart2 size={15} /> Program Reports

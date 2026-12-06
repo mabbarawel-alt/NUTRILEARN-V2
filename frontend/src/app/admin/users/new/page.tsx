@@ -5,19 +5,23 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, RefreshCw } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
+import { getShortZonesForBarangay } from '@/lib/barangayUtils';
 import { useNutri } from '@/lib/store';
 import { UserRole } from '@/lib/types';
 
 export default function AdminNewUserPage() {
   const router = useRouter();
-  const { currentUser, saveUserAccount } = useNutri();
+  const { currentUser, barangays, saveUserAccount } = useNutri();
   const isSuperAdmin = Boolean(currentUser?.isSuperAdmin);
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<UserRole>('chw');
+  const [barangay, setBarangay] = useState(barangays[0]?.name || 'Barangay Manguring');
   const [zone, setZone] = useState('Zone 1');
   const [password, setPassword] = useState('Temp1234!');
+
+  const availableZones = getShortZonesForBarangay(barangay, barangays);
 
   const generateTempPassword = () => {
     const code = Math.floor(1000 + Math.random() * 9000);
@@ -32,11 +36,12 @@ export default function AdminNewUserPage() {
         name: name.trim(),
         email: email.trim().toLowerCase(),
         role,
+        barangay: role === 'mho' ? 'All Barangays' : barangay,
         zone: role === 'mho' ? 'All Zones' : zone,
         location:
           role === 'mho'
-            ? 'Barangay Manguring Health Office'
-            : `${zone}, Barangay Manguring`,
+            ? 'Municipal Health Office, Calabanga'
+            : `${zone}, ${barangay}`,
         password,
       },
       true
@@ -46,10 +51,10 @@ export default function AdminNewUserPage() {
 
   return (
     <AdminShell>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
         <div>
           <div className="eyebrow">ADMINISTRATOR</div>
-          <h1 className="page-title" style={{ fontSize: 30 }}>
+          <h1 className="page-title">
             Add user
           </h1>
           <p className="page-subtitle">
@@ -62,7 +67,7 @@ export default function AdminNewUserPage() {
         </Link>
       </div>
 
-      <form onSubmit={handleSubmit} className="card card-pad-lg" style={{ maxWidth: 540, display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <form onSubmit={handleSubmit} className="card card-pad-lg" style={{ width: '100%', maxWidth: 540, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div className="field-group">
           <label className="field-label">
             Full name <span className="req">*</span>
@@ -110,30 +115,57 @@ export default function AdminNewUserPage() {
         </div>
 
         {role !== 'mho' && (
-          <div className="field-group">
-            <label className="field-label">
-              Manguring zone <span className="req">*</span>
-            </label>
-            <select
-              className="select"
-              value={zone}
-              onChange={(e) => setZone(e.target.value)}
-            >
-              {['Zone 1', 'Zone 2', 'Zone 3', 'Zone 4', 'Zone 5', 'Zone 6'].map((z) => (
-                <option key={z} value={z}>{z}</option>
-              ))}
-            </select>
-          </div>
+          <>
+            <div className="field-group">
+              <label className="field-label">
+                Assigned Barangay <span className="req">*</span>
+              </label>
+              <select
+                className="select"
+                value={barangay}
+                onChange={(e) => {
+                  const nextBrgy = e.target.value;
+                  setBarangay(nextBrgy);
+                  setZone('Zone 1');
+                }}
+              >
+                {barangays.map((b) => (
+                  <option key={b.id} value={b.name}>{b.name}</option>
+                ))}
+              </select>
+              <span className="field-hint">
+                {role === 'chw'
+                  ? 'Health Workers only view families and records within their assigned barangay.'
+                  : 'Parents receive notices and care tracking from this barangay.'}
+              </span>
+            </div>
+
+            <div className="field-group">
+              <label className="field-label">
+                Zone <span className="req">*</span>
+              </label>
+              <select
+                className="select"
+                value={zone}
+                onChange={(e) => setZone(e.target.value)}
+              >
+                {availableZones.map((z) => (
+                  <option key={z} value={z}>{z}</option>
+                ))}
+              </select>
+            </div>
+          </>
         )}
 
         <div className="field-group">
           <label className="field-label">
             Temporary password <span className="req">*</span>
           </label>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <input
               type="text"
               className="input"
+              style={{ flex: '1 1 180px', minWidth: 0 }}
               value={password}
               minLength={6}
               onChange={(e) => setPassword(e.target.value)}

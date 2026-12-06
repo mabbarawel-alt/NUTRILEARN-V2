@@ -11,6 +11,11 @@ import {
   Users,
 } from 'lucide-react';
 import { MobileShell } from '@/components/MobileShell';
+import {
+  getRelayReceiptForBarangay,
+  isAnnouncementVisibleToParent,
+  normalizeBarangayName,
+} from '@/lib/barangayUtils';
 import { useNutri } from '@/lib/store';
 
 export default function ParentHomePage() {
@@ -25,12 +30,13 @@ export default function ParentHomePage() {
   } = useNutri();
 
   const firstName = currentUser?.name.split(' ')[0] || 'Maria';
+  const parentBarangay = normalizeBarangayName(currentUser?.barangay);
   const myChildren = childrenList.filter(
     (c) =>
       c.parentUserId === currentUser?.id ||
       c.parentName.toLowerCase() === (currentUser?.name || '').toLowerCase()
   );
-  const primaryChild = myChildren[0] || childrenList[1] || childrenList[0];
+  const primaryChild = myChildren[0];
 
   const myLogs = activityLogs.filter(
     (l) =>
@@ -47,7 +53,9 @@ export default function ParentHomePage() {
   );
   const learningPct = totalLessons ? Math.round((completedLessonsCount / totalLessons) * 100) : 0;
 
-  const relayedNotices = announcements.filter((a) => a.status === 'relayed');
+  const visibleNotices = announcements.filter((a) =>
+    isAnnouncementVisibleToParent(a, parentBarangay)
+  );
 
   const moduleIcons = [BookOpen, Heart, Sprout, Users];
 
@@ -101,36 +109,45 @@ export default function ParentHomePage() {
             <Calendar size={16} color="#4E5F55" />
             <span>Upcoming events &amp; reminders</span>
           </div>
-          {relayedNotices.length === 0 ? (
+          {visibleNotices.length === 0 ? (
             <p style={{ fontSize: 13, color: '#6C7D73', marginTop: 6 }}>
-              You&apos;re all caught up.
+              No announcements for {parentBarangay} yet.
             </p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 }}>
-              {relayedNotices.slice(0, 2).map((ann) => (
-                <div
-                  key={ann.id}
-                  style={{
-                    background: '#F5F7F5',
-                    borderRadius: 10,
-                    padding: '10px 12px',
-                    border: '1px solid #E4EBE6',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                    <span style={{ fontWeight: 700, fontSize: 13 }}>{ann.title}</span>
-                    <span className="badge badge-green" style={{ fontSize: 11 }}>{ann.category}</span>
-                  </div>
-                  <div style={{ fontSize: 12, color: '#4E5F55', marginTop: 4 }}>
-                    {ann.eventDate} {ann.location ? `· ${ann.location}` : ''}
-                  </div>
-                  {ann.relayNote && (
-                    <div style={{ fontSize: 12, color: '#1B5E3F', marginTop: 4, fontWeight: 500 }}>
-                      Note from {ann.relayedBy || 'Health Worker'}: {ann.relayNote}
+              {visibleNotices.slice(0, 3).map((ann) => {
+                const receipt = getRelayReceiptForBarangay(ann, parentBarangay);
+                const isDirect = ann.deliveryMode === 'direct';
+                return (
+                  <div
+                    key={ann.id}
+                    style={{
+                      background: '#F5F7F5',
+                      borderRadius: 10,
+                      padding: '10px 12px',
+                      border: '1px solid #E4EBE6',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span style={{ fontWeight: 700, fontSize: 13 }}>{ann.title}</span>
+                      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                        <span className="badge badge-green" style={{ fontSize: 11 }}>{ann.category}</span>
+                        {isDirect && (
+                          <span className="badge badge-neutral" style={{ fontSize: 11 }}>Direct from Admin</span>
+                        )}
+                      </div>
                     </div>
-                  )}
-                </div>
-              ))}
+                    <div style={{ fontSize: 12, color: '#4E5F55', marginTop: 4 }}>
+                      {ann.eventDate} {ann.location ? `· ${ann.location}` : ''}
+                    </div>
+                    {receipt?.relayNote && (
+                      <div style={{ fontSize: 12, color: '#1B5E3F', marginTop: 4, fontWeight: 500 }}>
+                        Note from {receipt.relayedBy || 'Health Worker'}: {receipt.relayNote}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
