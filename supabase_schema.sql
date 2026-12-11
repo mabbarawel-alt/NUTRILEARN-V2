@@ -336,10 +336,10 @@ ALTER TABLE public.users DROP COLUMN IF EXISTS password;
 -- bypasses RLS) can read or write accounts. The browser never queries this table.
 DROP POLICY IF EXISTS "Public Users Access" ON public.users;
 
--- PROTOTYPE NOTE: the tables below still allow anonymous access because the
--- browser talks to them directly with the anon key and the app does not use
--- Supabase Auth yet. Phase 2 replaces these with per-role policies based on
--- auth.uid() (parents: own children; BHW: assigned barangay; MHO: aggregates).
+-- THREE-TIER NOTE: the browser communicates exclusively with the FastAPI
+-- Back-End Layer (`main.py`), which reads and writes these tables server-side.
+-- Phase 2 tightens these policies further with per-role Supabase JWT claims
+-- (parents: own children; BHW: assigned barangay; MHO: aggregates).
 
 DROP POLICY IF EXISTS "Public Children Access" ON public.children;
 CREATE POLICY "Public Children Access" ON public.children FOR ALL USING (true) WITH CHECK (true);
