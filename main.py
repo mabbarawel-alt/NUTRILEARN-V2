@@ -3,6 +3,7 @@ import json
 import hashlib
 import hmac
 import secrets
+from datetime import date
 from typing import Optional, List, Dict, Any
 from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -145,6 +146,41 @@ def _clean_sb_dates(payload: Dict[str, Any], date_keys: tuple = CHILD_DATE_COLUM
         if k in cleaned and cleaned[k] == "":
             cleaned[k] = None
     return cleaned
+
+def compute_age_months_from_dob(dob_str: Optional[str], as_of_str: Optional[str] = None) -> Optional[int]:
+    """Compute completed months from a YYYY-MM-DD birth date up to as_of_str (or today)."""
+    raw = str(dob_str or "").strip()
+    if not raw:
+        return None
+    try:
+        dob = date.fromisoformat(raw[:10])
+    except ValueError:
+        return None
+    ref = date.today()
+    if as_of_str:
+        try:
+            ref = date.fromisoformat(str(as_of_str).strip()[:10])
+        except ValueError:
+            pass
+    if dob > ref:
+        return None
+    months = (ref.year - dob.year) * 12 + (ref.month - dob.month)
+    if ref.day < dob.day:
+        months -= 1
+    return max(0, months)
+
+def _apply_dynamic_age(child: Dict[str, Any]) -> Dict[str, Any]:
+    """Ensure birthDate/birth_date sync and dynamically compute ageMonths from DOB."""
+    out = dict(child)
+    dob = str(out.get("birthDate") or out.get("birth_date") or "").strip()
+    if dob:
+        out["birthDate"] = dob
+        out["birth_date"] = dob
+        computed = compute_age_months_from_dob(dob)
+        if computed is not None:
+            out["ageMonths"] = computed
+            out["age_months"] = computed
+    return out
 
 def _user_to_supabase_row(user: Dict[str, Any], include_extended: bool = True) -> Dict[str, Any]:
     row: Dict[str, Any] = {
@@ -344,15 +380,15 @@ async def get_children(barangay: Optional[str] = None):
                             if barangay and barangay != "All Barangays"
                             else local_children
                         )
-                        return _merge_supabase_rows(sb_rows, local_filtered)
+                        return [_apply_dynamic_age(c) for c in _merge_supabase_rows(sb_rows, local_filtered)]
                 else:
                     print("Supabase get children status:", resp.status_code, resp.text)
         except Exception as e:
             print("Supabase get children error:", e)
 
     if barangay and barangay != "All Barangays":
-        return [c for c in local_children if c.get("barangay") == barangay]
-    return local_children
+        return [_apply_dynamic_age(c) for c in local_children if c.get("barangay") == barangay]
+    return [_apply_dynamic_age(c) for c in local_children]
 
 # Fields the app keeps per child that are not columns in the Supabase table
 CHILD_EXTRA_FIELDS = (
@@ -377,18 +413,30 @@ async def save_child(child: Dict[str, Any]):
     # while offline) find the same record. Previously the server made its own
     # "ch-<count>" id, which could collide and broke every later update.
     child_id = str(child.get("id") or f"ch-{secrets.token_hex(6)}")
+    birth_date = str(child.get("birthDate") or child.get("birth_date") or "").strip()
+    height_cm = float(child.get("heightCm") or child.get("height_cm") or 0.0)
+    weight_kg = float(child.get("weightKg") or child.get("weight_kg") or 0.0)
+    if height_cm <= 0 or weight_kg <= 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Weight (kg) and height (cm) must be measured when recording a child health profile."
+        )
+    last_assessed = child.get("lastAssessed") or child.get("last_assessed") or date.today().isoformat()
+    computed_age = compute_age_months_from_dob(birth_date, last_assessed) or compute_age_months_from_dob(birth_date)
+    age_months = computed_age if computed_age is not None else int(child.get("ageMonths") or child.get("age_months") or 0)
     payload = {
         "id": child_id,
         "name": full_name,
         "first_name": first_name,
         "last_name": last_name,
-        "age_months": int(child.get("ageMonths") or child.get("age_months") or 0),
+        "birth_date": birth_date,
+        "age_months": age_months,
         "sex": child.get("sex", "Male"),
         "parent_name": child.get("parentName") or child.get("parent_name") or "Guardian",
         "parent_phone": child.get("parentPhone") or child.get("parent_phone") or "",
         "barangay": child.get("barangay", "Barangay Manguiring"),
-        "height_cm": float(child.get("heightCm") or child.get("height_cm") or 0.0),
-        "weight_kg": float(child.get("weightKg") or child.get("weight_kg") or 0.0),
+        "height_cm": height_cm,
+        "weight_kg": weight_kg,
         "muac_mm": int(child.get("muacMm") or child.get("muac_mm") or 0),
         "status": child.get("status", "Normal"),
         "hfa_status": child.get("hfaStatus") or child.get("hfa_status") or "Normal",
@@ -399,7 +447,7 @@ async def save_child(child: Dict[str, Any]):
         "deworming_date": child.get("dewormingDate") or child.get("deworming_date") or "",
         "deworming_next_date": child.get("dewormingNextDate") or child.get("deworming_next_date") or "",
         "improved": bool(child.get("improved", False)),
-        "last_assessed": child.get("lastAssessed") or child.get("last_assessed") or "2026-09-12",
+        "last_assessed": last_assessed,
         "notes": child.get("notes", "")
     }
 
@@ -426,7 +474,7 @@ async def save_child(child: Dict[str, Any]):
     # Local cache & fallback (also keeps app-only fields such as growth history and follow-ups)
     db = get_local_db()
     children = db.setdefault("children", [])
-    record = {**child_extras(child), **payload}
+    record = _apply_dynamic_age({**child_extras(child), **payload})
     existing = next((i for i, c in enumerate(children) if str(c.get("id")) == child_id), None)
     if existing is None:
         children.insert(0, record)
@@ -434,14 +482,33 @@ async def save_child(child: Dict[str, Any]):
         children[existing] = {**children[existing], **record}   # replayed offline create
     save_local_db(db)
     if sb_synced and sb_row is not None:
-        return {**record, **sb_row}
+        return _apply_dynamic_age({**record, **sb_row})
     return record
 
 @app.put("/api/children/{child_id}")
 async def update_child(child_id: str, child: Dict[str, Any]):
+    db_snapshot = get_local_db()
+    existing_local = next(
+        (c for c in db_snapshot.get("children", []) if str(c.get("id")) == str(child_id)),
+        {}
+    )
+    birth_date = str(
+        child.get("birthDate")
+        or child.get("birth_date")
+        or existing_local.get("birthDate")
+        or existing_local.get("birth_date")
+        or ""
+    ).strip()
+    computed_age = compute_age_months_from_dob(birth_date)
+    age_months = (
+        computed_age
+        if computed_age is not None
+        else int(child.get("ageMonths") or child.get("age_months") or existing_local.get("ageMonths") or 0)
+    )
     update_data = {
         "name": child.get("name") or f"{child.get('first_name', '')} {child.get('last_name', '')}".strip() or None,
-        "age_months": int(child.get("ageMonths") or child.get("age_months") or 0),
+        "birth_date": birth_date if birth_date else None,
+        "age_months": age_months,
         "sex": child.get("sex") or child.get("gender") or "Male",
         "parent_name": child.get("parentName") or child.get("parent_name") or "Guardian",
         "barangay": child.get("barangay") or "Barangay Manguring",
@@ -492,6 +559,7 @@ async def update_child(child_id: str, child: Dict[str, Any]):
         if str(item.get("id")) == str(child_id):
             item.update(child_extras(child))
             item.update(update_data)
+            item.update(_apply_dynamic_age(item))
             save_local_db(db)
             return item
     if sb_updated:
@@ -1020,16 +1088,23 @@ async def register(payload: Dict[str, Any]):
         cname = str(ch.get("fullName") or ch.get("name") or "").strip()
         if not cname:
             continue
+        birth_date = str(ch.get("birthDate") or ch.get("birth_date") or "").strip()
+        computed_age = compute_age_months_from_dob(birth_date)
         age_val = int(ch.get("age") or 0)
         age_unit = str(ch.get("ageUnit") or "Months")
-        age_months = age_val * 12 if age_unit.lower().startswith("year") else age_val
+        age_months = (
+            computed_age
+            if computed_age is not None
+            else (age_val * 12 if age_unit.lower().startswith("year") else age_val)
+        )
         parts = cname.split()
         child_rec = {
             "id": ch.get("id") or f"ch-{secrets.token_hex(5)}-{idx}",
             "name": cname,
             "first_name": parts[0] if parts else cname,
             "last_name": " ".join(parts[1:]) if len(parts) > 1 else "",
-            "birthDate": ch.get("birthDate") or "",
+            "birthDate": birth_date,
+            "birth_date": birth_date,
             "age_months": age_months,
             "ageMonths": age_months,
             "sex": ch.get("gender") or ch.get("sex") or "Male",

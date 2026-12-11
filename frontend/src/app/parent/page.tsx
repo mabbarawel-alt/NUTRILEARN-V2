@@ -17,6 +17,7 @@ import {
   normalizeBarangayName,
 } from '@/lib/barangayUtils';
 import { useNutri } from '@/lib/store';
+import { getDynamicAgeMonths } from '@/lib/whoCalculator';
 
 export default function ParentHomePage() {
   const {
@@ -94,7 +95,7 @@ export default function ParentHomePage() {
                   fontWeight: 600,
                 }}
               >
-                {primaryChild.name} · {primaryChild.ageMonths} months
+                {primaryChild.name} · {getDynamicAgeMonths(primaryChild)} months
               </span>
             )}
             <span style={{ fontSize: 12.5, color: '#D2EDE0' }}>

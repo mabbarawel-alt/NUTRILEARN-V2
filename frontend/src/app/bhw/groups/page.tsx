@@ -6,6 +6,7 @@ import { ArrowRight, Plus, Search, X } from 'lucide-react';
 import { MobileShell } from '@/components/MobileShell';
 import { getShortZonesForBarangay, normalizeBarangayName, sameBarangay } from '@/lib/barangayUtils';
 import { useNutri } from '@/lib/store';
+import { computeAgeInMonths, formatAgeMonths } from '@/lib/whoCalculator';
 
 export default function BhwGroupsPage() {
   const { currentUser, barangays, parentGroups, saveParentGroup, showToast } = useNutri();
@@ -17,7 +18,7 @@ export default function BhwGroupsPage() {
   const [parentName, setParentName] = useState('');
   const [zone, setZone] = useState('Zone 1');
   const [childName, setChildName] = useState('');
-  const [childAgeMonths, setChildAgeMonths] = useState('12');
+  const [childBirthDate, setChildBirthDate] = useState('');
 
   const bhwBarangay = normalizeBarangayName(currentUser?.barangay);
   const availableZones = getShortZonesForBarangay(bhwBarangay, barangays);
@@ -49,14 +50,20 @@ export default function BhwGroupsPage() {
 
   const handleAddFamily = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!parentName.trim() || !childName.trim()) return;
+    if (!parentName.trim() || !childName.trim() || !childBirthDate) return;
+    const computedAge = computeAgeInMonths(childBirthDate);
+    if (computedAge === null || computedAge < 0 || computedAge > 72) {
+      showToast('Please enter a valid child Date of birth (0–72 months).', 'error');
+      return;
+    }
     saveParentGroup({
       id: `pgg-${Date.now()}`,
       parentName: parentName.trim(),
       barangay: bhwBarangay,
       zone,
       childName: childName.trim(),
-      childAgeMonths: Number(childAgeMonths) || 12,
+      childBirthDate,
+      childAgeMonths: computedAge,
       status: 'Stable',
       actionsTried: 0,
       actionsTotal: 5,
@@ -72,6 +79,7 @@ export default function BhwGroupsPage() {
     });
     setParentName('');
     setChildName('');
+    setChildBirthDate('');
     setModalOpen(false);
     showToast('Family added to Parent/Guardian group.', 'success');
   };
@@ -272,16 +280,21 @@ export default function BhwGroupsPage() {
                   />
                 </div>
                 <div className="field-group">
-                  <label className="field-label">Age (months) *</label>
+                  <label className="field-label">Child date of birth *</label>
                   <input
-                    type="number"
-                    min={1}
-                    max={60}
+                    type="date"
                     className="input"
-                    value={childAgeMonths}
-                    onChange={(e) => setChildAgeMonths(e.target.value)}
+                    max={new Date().toISOString().split('T')[0]}
+                    value={childBirthDate}
+                    onChange={(e) => setChildBirthDate(e.target.value)}
                     required
                   />
+                  {(() => {
+                    const m = computeAgeInMonths(childBirthDate);
+                    return m !== null ? (
+                      <span className="field-hint">Computed age: {formatAgeMonths(m)}</span>
+                    ) : null;
+                  })()}
                 </div>
               </div>
               <button type="submit" className="btn btn-primary btn-full">

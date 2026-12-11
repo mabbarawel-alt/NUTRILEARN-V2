@@ -5,6 +5,7 @@ import { ChevronDown, ChevronUp, Download, RotateCcw, Search } from 'lucide-reac
 import { AdminShell } from '@/components/AdminShell';
 import { sameBarangay } from '@/lib/barangayUtils';
 import { useNutri } from '@/lib/store';
+import { getDynamicAgeMonths } from '@/lib/whoCalculator';
 
 export default function AdminFieldRecordsPage() {
   const { childrenList, barangays, reactivateChildCase, showToast } = useNutri();
@@ -42,6 +43,7 @@ export default function AdminFieldRecordsPage() {
     const headers = [
       'Record ID',
       'Child',
+      'Date of Birth',
       'Parent/Guardian',
       'Barangay',
       'Zone',
@@ -60,10 +62,11 @@ export default function AdminFieldRecordsPage() {
     const rows = filtered.map((c) => [
       c.id,
       c.name,
+      c.birthDate || '',
       c.parentName,
       c.barangay,
       c.zone,
-      c.ageMonths,
+      getDynamicAgeMonths(c),
       c.weightKg,
       c.heightCm,
       c.muacCm ?? +(c.muacMm / 10).toFixed(1),
@@ -207,12 +210,13 @@ export default function AdminFieldRecordsPage() {
                     ? 'badge-red'
                     : 'badge-amber';
                 const muacCm = child.muacCm ?? (child.muacMm ? +(child.muacMm / 10).toFixed(1) : 12.5);
+                const dynAge = getDynamicAgeMonths(child);
                 const ageText =
-                  child.ageMonths === 12
+                  dynAge === 12
                     ? '1 yr'
-                    : child.ageMonths >= 24 && child.ageMonths % 12 === 0
-                    ? `${child.ageMonths / 12} yrs`
-                    : `${child.ageMonths} mo`;
+                    : dynAge >= 24 && dynAge % 12 === 0
+                    ? `${dynAge / 12} yrs`
+                    : `${dynAge} mo`;
 
                 return (
                   <React.Fragment key={child.id}>
@@ -313,12 +317,13 @@ export default function AdminFieldRecordsPage() {
               : 'badge-amber';
           const muacCm = child.muacCm ?? (child.muacMm ? +(child.muacMm / 10).toFixed(1) : 12.5);
           const shortZone = child.zone.split(',')[0].trim();
+          const dynAge = getDynamicAgeMonths(child);
           const ageText =
-            child.ageMonths === 12
+            dynAge === 12
               ? '1 yr'
-              : child.ageMonths >= 24 && child.ageMonths % 12 === 0
-              ? `${child.ageMonths / 12} yrs`
-              : `${child.ageMonths} mo`;
+              : dynAge >= 24 && dynAge % 12 === 0
+              ? `${dynAge / 12} yrs`
+              : `${dynAge} mo`;
 
           return (
             <div key={child.id} className="card card-pad">

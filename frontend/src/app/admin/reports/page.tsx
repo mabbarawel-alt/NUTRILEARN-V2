@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, Download, Printer } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { getShortZonesForBarangay, sameBarangay } from '@/lib/barangayUtils';
 import { useNutri } from '@/lib/store';
+import { getDynamicAgeMonths } from '@/lib/whoCalculator';
 
 export default function AdminReportsPage() {
   const {
@@ -56,7 +57,7 @@ export default function AdminReportsPage() {
             : ageGroup === '12-23'
             ? [12, 23]
             : [24, 59];
-        if (c.ageMonths < min || c.ageMonths > max) return false;
+        if (getDynamicAgeMonths(c) < min || getDynamicAgeMonths(c) > max) return false;
       }
       return true;
     });
@@ -145,13 +146,14 @@ export default function AdminReportsPage() {
 
   const handleExportCsv = () => {
     if (filteredChildren.length === 0) return;
-    const headers = ['Child', 'Parent/Guardian', 'Barangay', 'Zone', 'Age (mo)', 'Weight (kg)', 'Height (cm)', 'Nutrition Status', 'Case Status', 'Case Closed Date', 'Health Worker', 'Assessed'];
+    const headers = ['Child', 'Date of Birth', 'Parent/Guardian', 'Barangay', 'Zone', 'Age (mo)', 'Weight (kg)', 'Height (cm)', 'Nutrition Status', 'Case Status', 'Case Closed Date', 'Health Worker', 'Assessed'];
     const rows = filteredChildren.map((c) => [
       c.name,
+      c.birthDate || '',
       c.parentName,
       c.barangay,
       c.zone,
-      c.ageMonths,
+      getDynamicAgeMonths(c),
       c.weightKg,
       c.heightCm,
       c.status,
@@ -338,7 +340,7 @@ export default function AdminReportsPage() {
                           <td style={{ fontWeight: 700 }}>{c.name}</td>
                           <td>{c.parentName}</td>
                           <td>{c.zone}</td>
-                          <td>{c.ageMonths} mo</td>
+                          <td>{getDynamicAgeMonths(c)} mo</td>
                           <td>{c.weightKg} kg · {c.heightCm} cm</td>
                           <td>
                             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
@@ -368,7 +370,7 @@ export default function AdminReportsPage() {
                       <div style={{ minWidth: 0 }}>
                         <div style={{ fontWeight: 700, fontSize: 15 }}>{c.name}</div>
                         <div style={{ fontSize: 12, color: '#6C7D73' }}>
-                          {c.parentName} · {c.zone.split(',')[0].trim()} · {c.ageMonths} mo
+                          {c.parentName} · {c.zone.split(',')[0].trim()} · {getDynamicAgeMonths(c)} mo
                         </div>
                       </div>
                       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>

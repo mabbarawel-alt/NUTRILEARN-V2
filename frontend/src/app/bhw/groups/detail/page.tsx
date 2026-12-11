@@ -8,6 +8,7 @@ import { MobileShell } from '@/components/MobileShell';
 import { RecoverChildModal, TransferFamilyModal } from '@/components/CaseLifecycleModals';
 import { normalizeBarangayName, sameBarangay } from '@/lib/barangayUtils';
 import { useNutri } from '@/lib/store';
+import { getDynamicAgeMonths } from '@/lib/whoCalculator';
 
 function GroupDetailInner() {
   const router = useRouter();
@@ -95,7 +96,8 @@ function GroupDetailInner() {
         <div className="eyebrow">PARENT/GUARDIAN</div>
         <h1 className="page-title">{family.parentName}</h1>
         <p className="page-subtitle">
-          {family.zone} · {family.childName} · {family.childAgeMonths} months
+          {family.zone} · {family.childName} · {linkedChild ? getDynamicAgeMonths(linkedChild) : family.childAgeMonths} months
+          {(linkedChild?.birthDate || family.childBirthDate) ? ` (DOB: ${linkedChild?.birthDate || family.childBirthDate})` : ''}
         </p>
       </div>
 

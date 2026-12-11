@@ -8,6 +8,7 @@ import { MobileShell } from '@/components/MobileShell';
 import { RecoverChildModal, TransferFamilyModal } from '@/components/CaseLifecycleModals';
 import { normalizeBarangayName, sameBarangay } from '@/lib/barangayUtils';
 import { useNutri } from '@/lib/store';
+import { computeAgeInMonths, getDynamicAgeMonths } from '@/lib/whoCalculator';
 
 function ChildDetailInner() {
   const router = useRouter();
@@ -79,7 +80,8 @@ function ChildDetailInner() {
         <div className="eyebrow">CHILD RECORD</div>
         <h1 className="page-title">{child.name}</h1>
         <p className="page-subtitle">
-          {child.parentName} · {child.zone.split(',')[0]} · {child.ageMonths} months
+          {child.parentName} · {child.zone.split(',')[0]} · {getDynamicAgeMonths(child)} months
+          {child.birthDate ? ` (DOB: ${child.birthDate})` : ''}
         </p>
       </div>
 
@@ -107,7 +109,8 @@ function ChildDetailInner() {
                 <div>
                   <div style={{ fontWeight: 700, fontSize: 15 }}>{child.name}</div>
                   <div style={{ fontSize: 12, color: '#6C7D73' }}>
-                    {child.parentName} · {child.zone.split(',')[0]} · {child.ageMonths} months
+                    {child.parentName} · {child.zone.split(',')[0]} · {getDynamicAgeMonths(child)} months
+                    {child.birthDate ? ` · DOB ${child.birthDate}` : ''}
                   </div>
                 </div>
               </div>
@@ -243,26 +246,33 @@ function ChildDetailInner() {
           <p style={{ fontSize: 13, color: '#6C7D73' }}>No historical measurements yet.</p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {child.growthRecords.map((gr) => (
-              <div
-                key={gr.id}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  padding: '8px 0',
-                  borderBottom: '1px solid #EEF3EF',
-                  fontSize: 13,
-                }}
-              >
-                <div>
-                  <div style={{ fontWeight: 700 }}>{gr.weightKg.toFixed(1)} kg · {gr.heightCm} cm</div>
-                  <div style={{ fontSize: 11.5, color: '#6C7D73' }}>
-                    {gr.recordDate} {gr.recordedBy ? `· ${gr.recordedBy}` : ''}
+            {child.growthRecords.map((gr) => {
+              const ageAtRecord =
+                gr.ageMonths ??
+                (child.birthDate ? computeAgeInMonths(child.birthDate, gr.recordDate) : null);
+              return (
+                <div
+                  key={gr.id}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    padding: '8px 0',
+                    borderBottom: '1px solid #EEF3EF',
+                    fontSize: 13,
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 700 }}>{gr.weightKg.toFixed(1)} kg · {gr.heightCm} cm</div>
+                    <div style={{ fontSize: 11.5, color: '#6C7D73' }}>
+                      {gr.recordDate}
+                      {ageAtRecord !== null ? ` · Age: ${ageAtRecord} mo` : ''}
+                      {gr.recordedBy ? ` · ${gr.recordedBy}` : ''}
+                    </div>
                   </div>
+                  {gr.statusNote && <span className="badge badge-neutral">{gr.statusNote}</span>}
                 </div>
-                {gr.statusNote && <span className="badge badge-neutral">{gr.statusNote}</span>}
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
         </div>

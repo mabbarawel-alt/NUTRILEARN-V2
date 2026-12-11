@@ -24,6 +24,7 @@ export interface User {
 export interface GrowthRecord {
   id: string;
   recordDate: string;
+  ageMonths?: number;
   weightKg: number;
   heightCm: number;
   muacCm?: number;
@@ -107,6 +108,7 @@ export interface ParentGroupFamily {
   zone: string;
   childId?: string;
   childName: string;
+  childBirthDate?: string;
   childAgeMonths: number;
   status: 'Improving' | 'Stable' | 'Critical';
   actionsTried: number;

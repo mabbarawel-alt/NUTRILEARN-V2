@@ -29,6 +29,7 @@ import {
 import { hashPassword, verifyPassword } from './security';
 import { nutriApi } from './apiClient';
 import { normalizeBarangayName, sameBarangay } from './barangayUtils';
+import { computeAgeInMonths, getDynamicAgeMonths } from './whoCalculator';
 
 const STORAGE_KEYS = {
   session: 'nutrilearn_session_user_v3',
@@ -87,7 +88,7 @@ interface NutriContextValue {
     email: string;
     password: string;
     relationship?: string;
-    children?: Array<{ fullName: string; age: number; ageUnit: 'Months' | 'Years'; gender: 'Male' | 'Female'; birthDate?: string }>;
+    children?: Array<{ fullName: string; birthDate: string; age?: number; ageUnit?: 'Months' | 'Years'; gender: 'Male' | 'Female' }>;
   }) => Promise<{ ok: boolean; error?: string; role?: UserRole }>;
   completePasswordChange: (newPassword: string) => Promise<{ ok: boolean; error?: string; role?: UserRole }>;
   saveChildRecord: (child: Child, isNew: boolean) => Promise<void>;
@@ -155,13 +156,17 @@ function normalizeServerChild(raw: Record<string, unknown>): Child {
     String(raw.name || `${raw.first_name || ''} ${raw.last_name || ''}`.trim() || 'Child');
   const muacMm = Number(raw.muacMm ?? raw.muac_mm ?? 125);
   const muacCm = Number(raw.muacCm ?? (muacMm ? +(muacMm / 10).toFixed(1) : 12.5));
+  const birthDate = String(raw.birthDate || raw.birth_date || '').trim() || undefined;
+  const computedAge = computeAgeInMonths(birthDate);
+  const ageMonths =
+    computedAge !== null ? computedAge : Number(raw.ageMonths ?? raw.age_months ?? 12);
   return {
     id: String(raw.id || `ch-${Date.now()}`),
     name,
     first_name: String(raw.first_name || name.split(' ')[0] || 'Child'),
     last_name: String(raw.last_name || name.split(' ').slice(1).join(' ') || ''),
-    birthDate: raw.birthDate ? String(raw.birthDate) : undefined,
-    ageMonths: Number(raw.ageMonths ?? raw.age_months ?? 12),
+    birthDate,
+    ageMonths,
     ageUnit: (raw.ageUnit as 'Months' | 'Years') || 'Months',
     sex: (raw.sex as 'Male' | 'Female') || 'Male',
     parentUserId: raw.parentUserId ? String(raw.parentUserId) : raw.parent_user_id ? String(raw.parent_user_id) : undefined,
@@ -219,6 +224,11 @@ function sanitizeUsersList(list: User[]): User[] {
   });
 }
 
+function withDynamicChildAge(child: Child): Child {
+  const dynamicAge = getDynamicAgeMonths(child);
+  return dynamicAge !== child.ageMonths ? { ...child, ageMonths: dynamicAge } : child;
+}
+
 function sanitizeChildrenList(list: Child[]): Child[] {
   return list
     .filter((c) => {
@@ -226,10 +236,34 @@ function sanitizeChildrenList(list: Child[]): Child[] {
       return !REMOVED_DEMO_CHILD_IDS.has(c.id) && !REMOVED_DEMO_PARENT_NAMES.has(normParent);
     })
     .map((c) =>
-      String(c.status) === 'Stunted' || String(c.hfaStatus) === 'Stunted'
-        ? { ...c, status: String(c.status) === 'Stunted' ? 'At Risk' : c.status, hfaStatus: 'Normal' }
-        : c
+      withDynamicChildAge(
+        String(c.status) === 'Stunted' || String(c.hfaStatus) === 'Stunted'
+          ? { ...c, status: String(c.status) === 'Stunted' ? 'At Risk' : c.status, hfaStatus: 'Normal' }
+          : c
+      )
     );
+}
+
+function withDynamicGroupAges(groups: ParentGroupFamily[], children: Child[]): ParentGroupFamily[] {
+  return groups.map((g) => {
+    const linked =
+      (g.childId && children.find((c) => c.id === g.childId)) ||
+      children.find(
+        (c) =>
+          sameBarangay(c.barangay, g.barangay) &&
+          c.parentName.toLowerCase() === g.parentName.toLowerCase()
+      );
+    const dob = linked?.birthDate || g.childBirthDate;
+    const dynamicAge = dob ? computeAgeInMonths(dob) : null;
+    if (dynamicAge !== null) {
+      return {
+        ...g,
+        childBirthDate: dob,
+        childAgeMonths: dynamicAge,
+      };
+    }
+    return g;
+  });
 }
 
 function sanitizeParentGroupsList(list: ParentGroupFamily[]): ParentGroupFamily[] {
@@ -269,8 +303,10 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [users, setUsers] = useState<User[]>(SEED_USERS);
   const [barangays, setBarangays] = useState<Barangay[]>(SEED_BARANGAYS);
-  const [childrenList, setChildrenList] = useState<Child[]>(SEED_CHILDREN);
-  const [parentGroups, setParentGroups] = useState<ParentGroupFamily[]>(SEED_PARENT_GROUPS);
+  const [childrenList, setChildrenList] = useState<Child[]>(() => sanitizeChildrenList(SEED_CHILDREN));
+  const [parentGroups, setParentGroups] = useState<ParentGroupFamily[]>(() =>
+    withDynamicGroupAges(SEED_PARENT_GROUPS, sanitizeChildrenList(SEED_CHILDREN))
+  );
   const [modules, setModules] = useState<NutritionModule[]>(SEED_MODULES);
   const [announcements, setAnnouncements] = useState<Announcement[]>(SEED_ANNOUNCEMENTS);
   const [reports, setReports] = useState<MonthlyReport[]>(SEED_REPORTS);
@@ -331,8 +367,9 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
     const storedChildren = sanitizeChildrenList(readStorage<Child[]>(STORAGE_KEYS.children, SEED_CHILDREN));
     writeStorage(STORAGE_KEYS.children, storedChildren);
     setChildrenList(storedChildren);
-    const storedGroups = sanitizeParentGroupsList(
-      readStorage<ParentGroupFamily[]>(STORAGE_KEYS.groups, SEED_PARENT_GROUPS)
+    const storedGroups = withDynamicGroupAges(
+      sanitizeParentGroupsList(readStorage<ParentGroupFamily[]>(STORAGE_KEYS.groups, SEED_PARENT_GROUPS)),
+      storedChildren
     );
     writeStorage(STORAGE_KEYS.groups, storedGroups);
     setParentGroups(storedGroups);
@@ -438,8 +475,10 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
           return sanitizedMerged;
         });
       }
+      let latestChildrenSnapshot: Child[] | null = null;
       if (Array.isArray(srvChildren) && srvChildren.length > 0) {
         const normalized = sanitizeChildrenList(srvChildren.map(normalizeServerChild));
+        latestChildrenSnapshot = normalized;
         setChildrenList(normalized);
         writeStorage(STORAGE_KEYS.children, normalized);
       }
@@ -480,7 +519,8 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
         writeStorage(STORAGE_KEYS.barangays, normalizedBrgys);
       }
       if (Array.isArray(srvGroups) && srvGroups.length > 0) {
-        const sanitizedGroups = sanitizeParentGroupsList(srvGroups);
+        const refChildren = latestChildrenSnapshot || sanitizeChildrenList(readStorage<Child[]>(STORAGE_KEYS.children, SEED_CHILDREN));
+        const sanitizedGroups = withDynamicGroupAges(sanitizeParentGroupsList(srvGroups), refChildren);
         setParentGroups(sanitizedGroups);
         writeStorage(STORAGE_KEYS.groups, sanitizedGroups);
       }
@@ -609,7 +649,7 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
       email: string;
       password: string;
       relationship?: string;
-      children?: Array<{ fullName: string; age: number; ageUnit: 'Months' | 'Years'; gender: 'Male' | 'Female'; birthDate?: string }>;
+      children?: Array<{ fullName: string; birthDate: string; age?: number; ageUnit?: 'Months' | 'Years'; gender: 'Male' | 'Female' }>;
     }) => {
       if (payload.role && payload.role !== 'parent') {
         return {
@@ -650,13 +690,15 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
       const newChildren: Child[] = (payload.children || [])
         .filter((c) => c.fullName.trim())
         .map((c, idx) => {
-          const ageMonths = c.ageUnit === 'Years' ? c.age * 12 : c.age;
+          const computedAge = computeAgeInMonths(c.birthDate);
+          const fallbackAge = c.ageUnit === 'Years' ? (c.age || 0) * 12 : (c.age || 0);
+          const ageMonths = computedAge !== null ? computedAge : fallbackAge;
           return {
             id: `ch-${Date.now()}-${idx}`,
             name: c.fullName.trim(),
             birthDate: c.birthDate || '',
             ageMonths,
-            ageUnit: c.ageUnit,
+            ageUnit: 'Months',
             sex: c.gender,
             parentUserId: userId,
             parentName: newUser.name,
@@ -696,6 +738,7 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
           zone: shortZone,
           childId: ch.id,
           childName: ch.name,
+          childBirthDate: ch.birthDate,
           childAgeMonths: ch.ageMonths,
           status: 'Stable',
           actionsTried: 0,
@@ -742,7 +785,8 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
   );
 
   const saveChildRecord = useCallback(
-    async (child: Child, isNew: boolean) => {
+    async (rawChild: Child, isNew: boolean) => {
+      const child = withDynamicChildAge(rawChild);
       setChildrenList((prev) => {
         const next = isNew
           ? [child, ...prev]

@@ -76,9 +76,10 @@ export function validateChildRecordInput(
     parentName: string;
     zone: string;
     childName: string;
-    ageValue: number;
-    ageUnit: 'Months' | 'Years';
     birthDate?: string;
+    recordDate?: string;
+    ageValue?: number;
+    ageUnit?: 'Months' | 'Years';
     weightKg: number;
     heightCm: number;
     muacCm?: number;
@@ -90,27 +91,30 @@ export function validateChildRecordInput(
   const warnings: string[] = [];
 
   if (!input.parentName.trim()) errors.push('Parent/Guardian full name is required.');
-  if (!input.zone.trim()) errors.push('Manguring zone is required.');
+  if (!input.zone.trim()) errors.push('Barangay zone is required.');
   if (!input.childName.trim()) errors.push('Child full name is required.');
 
-  const ageMonths = input.ageUnit === 'Years' ? input.ageValue * 12 : input.ageValue;
-  if (!input.ageValue || input.ageValue <= 0 || ageMonths > 72) {
-    errors.push('Child age must be valid (1–72 months).');
+  const today = new Date().toISOString().split('T')[0];
+  const dob = (input.birthDate || '').trim();
+  if (!dob) {
+    errors.push('Date of birth is required.');
+  } else if (dob > today) {
+    errors.push('Date of birth cannot be in the future.');
+  } else {
+    const ageMonths = computeAgeInMonths(dob, input.recordDate);
+    if (ageMonths === null || ageMonths < 0 || ageMonths > 72) {
+      errors.push('Date of birth must correspond to a child aged 0–72 months.');
+    }
   }
 
-  if (!input.weightKg || input.weightKg < 1.5 || input.weightKg > 35) {
-    errors.push('Weight (kg) must be between 1.5 kg and 35.0 kg.');
+  if (!input.weightKg || isNaN(input.weightKg) || input.weightKg < 1.5 || input.weightKg > 35) {
+    errors.push('Weight (kg) must be measured (1.5 kg – 35.0 kg).');
   }
-  if (!input.heightCm || input.heightCm < 40 || input.heightCm > 130) {
-    errors.push('Height (cm) must be between 40.0 cm and 130.0 cm.');
+  if (!input.heightCm || isNaN(input.heightCm) || input.heightCm < 40 || input.heightCm > 130) {
+    errors.push('Height (cm) must be measured (40.0 cm – 130.0 cm).');
   }
   if (input.muacCm !== undefined && input.muacCm > 0 && (input.muacCm < 7 || input.muacCm > 25)) {
     warnings.push('MUAC value looks unusual (expected 7.0–25.0 cm). Please double-check tape reading.');
-  }
-
-  const today = new Date().toISOString().split('T')[0];
-  if (input.birthDate && input.birthDate > today) {
-    errors.push('Date of birth cannot be in the future.');
   }
 
   let duplicateChild: Child | undefined;
@@ -137,8 +141,8 @@ export function validateChildRecordInput(
   };
 }
 
-/** Compute completed months from a YYYY-MM-DD date of birth up to today. */
-export function computeAgeInMonths(dobStr: string): number | null {
+/** Compute completed months from a YYYY-MM-DD date of birth up to asOfDateStr (or today). */
+export function computeAgeInMonths(dobStr?: string, asOfDateStr?: string): number | null {
   if (!dobStr) return null;
   const parts = dobStr.split('-').map(Number);
   if (parts.length !== 3 || parts.some(isNaN)) return null;
@@ -146,13 +150,46 @@ export function computeAgeInMonths(dobStr: string): number | null {
   const dob = new Date(y, m - 1, d);
   if (isNaN(dob.getTime())) return null;
 
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  if (dob > today) return null;
+  let refDate: Date;
+  if (asOfDateStr) {
+    const refParts = asOfDateStr.split('-').map(Number);
+    if (refParts.length === 3 && !refParts.some(isNaN)) {
+      refDate = new Date(refParts[0], refParts[1] - 1, refParts[2]);
+    } else {
+      const now = new Date();
+      refDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    }
+  } else {
+    const now = new Date();
+    refDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  }
 
-  let months = (today.getFullYear() - dob.getFullYear()) * 12 + (today.getMonth() - dob.getMonth());
-  if (today.getDate() < dob.getDate()) {
+  if (isNaN(refDate.getTime()) || dob > refDate) return null;
+
+  let months = (refDate.getFullYear() - dob.getFullYear()) * 12 + (refDate.getMonth() - dob.getMonth());
+  if (refDate.getDate() < dob.getDate()) {
     months -= 1;
   }
   return Math.max(0, months);
+}
+
+/** Dynamically get a child's current age in months from birthDate when available. */
+export function getDynamicAgeMonths(
+  child?: { birthDate?: string; ageMonths?: number } | null,
+  asOfDateStr?: string
+): number {
+  if (!child) return 0;
+  const computed = computeAgeInMonths(child.birthDate, asOfDateStr);
+  return computed !== null ? computed : Number(child.ageMonths ?? 0);
+}
+
+/** Format age in months cleanly for badges and summaries. */
+export function formatAgeMonths(months: number): string {
+  const m = Math.max(0, Math.round(months));
+  if (m === 1) return '1 month';
+  if (m < 24) return `${m} months`;
+  const yrs = Math.floor(m / 12);
+  const rem = m % 12;
+  const yrLabel = yrs === 1 ? '1 yr' : `${yrs} yrs`;
+  return rem ? `${m} months (${yrLabel} ${rem} mo)` : `${m} months (${yrLabel})`;
 }

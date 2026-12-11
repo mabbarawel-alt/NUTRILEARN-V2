@@ -6,6 +6,7 @@ import { ChevronRight, Plus, Search } from 'lucide-react';
 import { MobileShell } from '@/components/MobileShell';
 import { normalizeBarangayName, sameBarangay } from '@/lib/barangayUtils';
 import { useNutri } from '@/lib/store';
+import { getDynamicAgeMonths } from '@/lib/whoCalculator';
 
 export default function BhwChildRecordsPage() {
   const { currentUser, childrenList } = useNutri();
@@ -121,12 +122,13 @@ export default function BhwChildRecordsPage() {
               ? 'badge-red'
               : 'badge-amber';
           const shortZone = child.zone.split(',')[0].trim();
+          const dynAge = getDynamicAgeMonths(child);
           const ageLabel =
-            child.ageMonths >= 24
-              ? `${Math.floor(child.ageMonths / 12)} years`
-              : child.ageMonths === 12
+            dynAge >= 24
+              ? `${Math.floor(dynAge / 12)} years`
+              : dynAge === 12
               ? '1 year'
-              : `${child.ageMonths} months`;
+              : `${dynAge} months`;
           const dateLabel = child.lastAssessed
             ? new Date(child.lastAssessed + 'T00:00:00').toLocaleDateString('en-US', {
                 month: 'short',

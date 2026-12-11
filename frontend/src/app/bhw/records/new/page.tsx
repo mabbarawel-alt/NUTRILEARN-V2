@@ -8,7 +8,7 @@ import { MobileShell } from '@/components/MobileShell';
 import { getFullZonesForBarangay, normalizeBarangayName } from '@/lib/barangayUtils';
 import { useNutri } from '@/lib/store';
 import { Child, ChildNutritionStatus } from '@/lib/types';
-import { computeAgeInMonths, evaluateWhoAnthropometry, validateChildRecordInput } from '@/lib/whoCalculator';
+import { computeAgeInMonths, evaluateWhoAnthropometry, formatAgeMonths, validateChildRecordInput } from '@/lib/whoCalculator';
 
 function NewChildRecordInner() {
   const router = useRouter();
@@ -24,27 +24,27 @@ function NewChildRecordInner() {
   const [zone, setZone] = useState(existingChild?.zone || '');
   const [childName, setChildName] = useState(existingChild?.name || '');
   const [birthDate, setBirthDate] = useState(existingChild?.birthDate || '');
-  const [age, setAge] = useState(existingChild ? String(existingChild.ageMonths) : '');
-  const [ageUnit, setAgeUnit] = useState<'Months' | 'Years'>('Months');
   const [gender, setGender] = useState<'Male' | 'Female'>(existingChild?.sex || 'Male');
   const [weightKg, setWeightKg] = useState(existingChild?.weightKg ? String(existingChild.weightKg) : '');
   const [heightCm, setHeightCm] = useState(existingChild?.heightCm ? String(existingChild.heightCm) : '');
   const [muacCm, setMuacCm] = useState(existingChild?.muacCm ? String(existingChild.muacCm) : '');
   const [dewormingStatus, setDewormingStatus] = useState(existingChild?.dewormingStatus || 'Up to Date');
   const [dewormingDate, setDewormingDate] = useState(existingChild?.dewormingDate || '');
-  const [nutritionStatus, setNutritionStatus] = useState<ChildNutritionStatus | ''>(existingChild?.status || '');
+  const [nutritionStatus, setNutritionStatus] = useState<ChildNutritionStatus | ''>('');
+  const [statusManuallySet, setStatusManuallySet] = useState(false);
   const [notes, setNotes] = useState('');
   const [errors, setErrors] = useState<string[]>([]);
   const [warnings, setWarnings] = useState<string[]>([]);
 
+  const today = new Date().toISOString().split('T')[0];
+  const computedAgeMonths = computeAgeInMonths(birthDate, today);
+
   useEffect(() => {
     const w = parseFloat(weightKg);
     const h = parseFloat(heightCm);
-    const a = parseInt(age, 10);
-    if (w > 0 && h > 0 && a > 0 && !nutritionStatus) {
-      const ageM = ageUnit === 'Years' ? a * 12 : a;
+    if (w > 0 && h > 0 && computedAgeMonths !== null && !statusManuallySet) {
       const assessed = evaluateWhoAnthropometry({
-        ageMonths: ageM,
+        ageMonths: computedAgeMonths,
         sex: gender,
         heightCm: h,
         weightKg: w,
@@ -52,7 +52,7 @@ function NewChildRecordInner() {
       });
       setNutritionStatus(assessed.overallStatus);
     }
-  }, [weightKg, heightCm, age, ageUnit, gender, muacCm, nutritionStatus]);
+  }, [weightKg, heightCm, computedAgeMonths, gender, muacCm, statusManuallySet]);
 
   const muacVal = parseFloat(muacCm);
   const muacBadge =
@@ -68,17 +68,16 @@ function NewChildRecordInner() {
     e.preventDefault();
     const w = parseFloat(weightKg);
     const h = parseFloat(heightCm);
-    const a = parseInt(age, 10);
     const m = parseFloat(muacCm);
+    const recordDate = new Date().toISOString().split('T')[0];
 
     const validation = validateChildRecordInput(
       {
         parentName,
         zone,
         childName,
-        ageValue: a,
-        ageUnit,
         birthDate,
+        recordDate,
         weightKg: w,
         heightCm: h,
         muacCm: isNaN(m) ? undefined : m,
@@ -91,7 +90,7 @@ function NewChildRecordInner() {
     setWarnings(validation.warnings);
     if (!validation.valid) return;
 
-    const ageMonths = ageUnit === 'Years' ? a * 12 : a;
+    const ageMonths = computeAgeInMonths(birthDate, recordDate) ?? 0;
     const assessed = evaluateWhoAnthropometry({
       ageMonths,
       sex: gender,
@@ -100,11 +99,11 @@ function NewChildRecordInner() {
       muacCm: isNaN(m) ? undefined : m,
     });
 
-    const today = new Date().toISOString().split('T')[0];
     const finalStatus: ChildNutritionStatus = nutritionStatus || assessed.overallStatus;
     const newGrowthEntry = {
       id: `gr-${Date.now()}`,
-      recordDate: today,
+      recordDate,
+      ageMonths,
       weightKg: w,
       heightCm: h,
       muacCm: isNaN(m) ? undefined : m,
@@ -115,9 +114,9 @@ function NewChildRecordInner() {
     const record: Child = {
       id: existingChild?.id || `ch-${Date.now()}`,
       name: childName.trim(),
-      birthDate: birthDate || existingChild?.birthDate || '',
+      birthDate,
       ageMonths,
-      ageUnit,
+      ageUnit: 'Months',
       sex: gender,
       parentUserId: existingChild?.parentUserId,
       parentName: parentName.trim(),
@@ -141,7 +140,7 @@ function NewChildRecordInner() {
           existingChild?.status === 'Wasted') &&
           finalStatus === 'Normal'),
       submittedBy: currentUser?.name || 'Nurse Ana Reyes',
-      lastAssessed: today,
+      lastAssessed: recordDate,
       notes: notes.trim() || existingChild?.notes || '',
       growthRecords: [newGrowthEntry, ...(existingChild?.growthRecords || [])],
       assignedModules: existingChild?.assignedModules || ['mod-malnutrition', 'mod-feeding', 'mod-meals'],
@@ -174,7 +173,7 @@ function NewChildRecordInner() {
         <h1 className="page-title">
           {existingChild ? `Update ${existingChild.name}` : 'New child record'}
         </h1>
-        <p className="page-subtitle">Measure the child&apos;s weight and height before saving.</p>
+        <p className="page-subtitle">Measure the child&apos;s current weight and height before saving. Age is computed automatically from Date of birth.</p>
       </div>
 
       <form onSubmit={handleSubmit} className="desktop-form-wrap card card-pad-lg" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -241,62 +240,50 @@ function NewChildRecordInner() {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <div className="field-group">
                 <label className="field-label">
-                  Age <span className="req">*</span>
+                  Date of birth <span className="req">*</span>
                 </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={72}
-                  className="input"
-                  placeholder="e.g. 18"
-                  value={age}
-                  onChange={(e) => setAge(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="field-group">
-                <label className="field-label">Age unit</label>
-                <select
-                  className="select"
-                  value={ageUnit}
-                  onChange={(e) => setAgeUnit(e.target.value as 'Months' | 'Years')}
-                >
-                  <option value="Months">Months</option>
-                  <option value="Years">Years</option>
-                </select>
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <div className="field-group">
-                <label className="field-label">Gender</label>
-                <select
-                  className="select"
-                  value={gender}
-                  onChange={(e) => setGender(e.target.value as 'Male' | 'Female')}
-                >
-                  <option value="Male">Male</option>
-                  <option value="Female">Female</option>
-                </select>
-              </div>
-              <div className="field-group">
-                <label className="field-label">Date of birth</label>
                 <input
                   type="date"
                   className="input"
-                  max={new Date().toISOString().split('T')[0]}
+                  max={today}
                   value={birthDate}
-                  onChange={(e) => {
-                    const dob = e.target.value;
-                    setBirthDate(dob);
-                    const computed = computeAgeInMonths(dob);
-                    if (computed !== null) {
-                      setAge(String(computed));
-                      setAgeUnit('Months');
-                    }
-                  }}
+                  onChange={(e) => setBirthDate(e.target.value)}
+                  required
                 />
+                {!birthDate && existingChild && (
+                  <span className="field-hint" style={{ color: '#C47A16' }}>
+                    Please set Date of birth as baseline data.
+                  </span>
+                )}
               </div>
+              <div className="field-group">
+                <label className="field-label">Age on record (auto-computed)</label>
+                <div
+                  className="input"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    background: '#F4F7F5',
+                    color: computedAgeMonths !== null ? '#17231C' : '#6C7D73',
+                    fontWeight: computedAgeMonths !== null ? 600 : 400,
+                  }}
+                >
+                  {computedAgeMonths !== null ? formatAgeMonths(computedAgeMonths) : 'Enter date of birth'}
+                </div>
+                <span className="field-hint">Computed dynamically on {today}</span>
+              </div>
+            </div>
+
+            <div className="field-group">
+              <label className="field-label">Gender</label>
+              <select
+                className="select"
+                value={gender}
+                onChange={(e) => setGender(e.target.value as 'Male' | 'Female')}
+              >
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+              </select>
             </div>
 
             <div className="field-group">
@@ -377,7 +364,10 @@ function NewChildRecordInner() {
               <select
                 className="select"
                 value={nutritionStatus}
-                onChange={(e) => setNutritionStatus(e.target.value as ChildNutritionStatus)}
+                onChange={(e) => {
+                  setStatusManuallySet(true);
+                  setNutritionStatus(e.target.value as ChildNutritionStatus);
+                }}
                 required
               >
                 <option value="">Select status</option>

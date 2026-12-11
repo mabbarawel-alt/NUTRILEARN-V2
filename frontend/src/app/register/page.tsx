@@ -7,11 +7,10 @@ import { ArrowRight, ChevronLeft, Plus, Users } from 'lucide-react';
 import { NutriLogo } from '@/components/NutriLogo';
 import { getBarangayZoneCount, getFullZonesForBarangay } from '@/lib/barangayUtils';
 import { useNutri } from '@/lib/store';
-import { computeAgeInMonths } from '@/lib/whoCalculator';
+import { computeAgeInMonths, formatAgeMonths } from '@/lib/whoCalculator';
 
 interface ChildFormEntry {
   fullName: string;
-  ageMonths: string;
   gender: 'Male' | 'Female' | '';
   birthDate: string;
 }
@@ -32,7 +31,7 @@ export default function RegisterPage() {
   const [showConfirm, setShowConfirm] = useState(false);
 
   const [children, setChildren] = useState<ChildFormEntry[]>([
-    { fullName: '', ageMonths: '', gender: '', birthDate: '' },
+    { fullName: '', gender: '', birthDate: '' },
   ]);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -62,7 +61,7 @@ export default function RegisterPage() {
   const addAnotherChild = () => {
     setChildren((prev) => [
       ...prev,
-      { fullName: '', ageMonths: '', gender: '', birthDate: '' },
+      { fullName: '', gender: '', birthDate: '' },
     ]);
   };
 
@@ -79,16 +78,23 @@ export default function RegisterPage() {
       setError('Please enter at least one child’s full name.');
       return;
     }
+    const today = new Date().toISOString().split('T')[0];
+    const computedEntries: Array<{ c: ChildFormEntry; months: number }> = [];
     for (const c of validChildren) {
-      const monthsNum = Number(c.ageMonths);
-      if (c.ageMonths === '' || isNaN(monthsNum) || monthsNum < 0 || monthsNum > 72 || !c.gender) {
-        setError('Please enter a valid Age in Months (0–72) and gender for each child.');
+      if (!c.birthDate) {
+        setError('Date of birth is required for each child.');
         return;
       }
-      if (c.birthDate && c.birthDate > new Date().toISOString().split('T')[0]) {
+      if (c.birthDate > today) {
         setError('Date of birth cannot be in the future.');
         return;
       }
+      const computedMonths = computeAgeInMonths(c.birthDate, today);
+      if (computedMonths === null || computedMonths < 0 || computedMonths > 72 || !c.gender) {
+        setError('Please enter a valid Date of birth (0–72 months old) and gender for each child.');
+        return;
+      }
+      computedEntries.push({ c, months: computedMonths });
     }
 
     setSubmitting(true);
@@ -100,12 +106,12 @@ export default function RegisterPage() {
       email,
       relationship,
       password,
-      children: validChildren.map((c) => ({
+      children: computedEntries.map(({ c, months }) => ({
         fullName: c.fullName,
-        age: Number(c.ageMonths),
+        birthDate: c.birthDate,
+        age: months,
         ageUnit: 'Months',
         gender: (c.gender || 'Male') as 'Male' | 'Female',
-        birthDate: c.birthDate,
       })),
     });
     setSubmitting(false);
@@ -400,39 +406,38 @@ export default function RegisterPage() {
                 </div>
 
                 <div className="field-group">
-                  <label className="field-label">Date of birth</label>
+                  <label className="field-label">
+                    Date of birth <span className="req">*</span>
+                  </label>
                   <input
                     type="date"
                     className="input"
                     max={new Date().toISOString().split('T')[0]}
                     value={child.birthDate}
-                    onChange={(e) => {
-                      const dob = e.target.value;
-                      const computed = computeAgeInMonths(dob);
-                      updateChild(idx, {
-                        birthDate: dob,
-                        ...(computed !== null ? { ageMonths: String(computed) } : {}),
-                      });
-                    }}
+                    onChange={(e) => updateChild(idx, { birthDate: e.target.value })}
+                    required
                   />
+                  <span className="field-hint">Baseline data used to compute child age automatically</span>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                   <div className="field-group">
-                    <label className="field-label">
-                      Age in Months <span className="req">*</span>
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      max={72}
+                    <label className="field-label">Computed age</label>
+                    <div
                       className="input"
-                      placeholder="e.g. 18"
-                      value={child.ageMonths}
-                      onChange={(e) => updateChild(idx, { ageMonths: e.target.value })}
-                      required
-                    />
-                    <span className="field-hint">Auto-computed from Date of birth</span>
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        background: '#F4F7F5',
+                        color: child.birthDate ? '#17231C' : '#6C7D73',
+                        fontWeight: child.birthDate ? 600 : 400,
+                      }}
+                    >
+                      {(() => {
+                        const computed = computeAgeInMonths(child.birthDate);
+                        return computed !== null ? formatAgeMonths(computed) : 'Select date of birth';
+                      })()}
+                    </div>
                   </div>
                   <div className="field-group">
                     <label className="field-label">
