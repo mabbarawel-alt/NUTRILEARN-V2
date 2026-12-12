@@ -63,14 +63,15 @@ export default function ChangePasswordPage() {
   return (
     <div
       style={{
-        minHeight: '100vh',
+        minHeight: '100dvh',
         background: '#F5F7F5',
         display: 'flex',
         justifyContent: 'center',
+        alignItems: 'center',
         padding: '32px 16px',
       }}
     >
-      <div style={{ width: '100%', maxWidth: 420, display: 'flex', flexDirection: 'column', paddingTop: 16 }}>
+      <div style={{ width: '100%', maxWidth: 420, display: 'flex', flexDirection: 'column' }}>
         <div style={{ marginBottom: 24 }}>
           <NutriLogo size="sm" href="/" />
         </div>

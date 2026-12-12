@@ -126,11 +126,12 @@ export default function RegisterPage() {
   return (
     <div
       style={{
-        minHeight: '100vh',
+        minHeight: '100dvh',
         background: '#F5F7F5',
         display: 'flex',
         justifyContent: 'center',
-        padding: '24px 16px 48px',
+        alignItems: 'center',
+        padding: '32px 16px',
       }}
     >
       <div style={{ width: '100%', maxWidth: 420, display: 'flex', flexDirection: 'column' }}>

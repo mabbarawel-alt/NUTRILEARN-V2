@@ -33,10 +33,11 @@ export default function RoleGatewayPage() {
   return (
     <div
       style={{
-        minHeight: '100vh',
+        minHeight: '100dvh',
         background: '#F5F7F5',
         display: 'flex',
         justifyContent: 'center',
+        alignItems: 'center',
         padding: '32px 16px',
       }}
     >
@@ -46,7 +47,6 @@ export default function RoleGatewayPage() {
           maxWidth: 400,
           display: 'flex',
           flexDirection: 'column',
-          paddingTop: 24,
         }}
       >
         <div style={{ marginBottom: 30, display: 'flex', justifyContent: 'center' }}>

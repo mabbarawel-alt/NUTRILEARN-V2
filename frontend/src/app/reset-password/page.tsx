@@ -26,10 +26,11 @@ export default function ResetPasswordPage() {
   return (
     <div
       style={{
-        minHeight: '100vh',
+        minHeight: '100dvh',
         background: '#F5F7F5',
         display: 'flex',
         justifyContent: 'center',
+        alignItems: 'center',
         padding: '24px 16px',
       }}
     >

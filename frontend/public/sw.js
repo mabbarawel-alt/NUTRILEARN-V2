@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nutrilearn-next-v3.3.0';
+const CACHE_NAME = 'nutrilearn-next-v3.3.1';
 const CORE_SHELL = [
   '/',
   '/login/',

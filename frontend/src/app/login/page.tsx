@@ -59,10 +59,11 @@ function LoginFormInner() {
   return (
     <div
       style={{
-        minHeight: '100vh',
+        minHeight: '100dvh',
         background: '#F5F7F5',
         display: 'flex',
         justifyContent: 'center',
+        alignItems: 'center',
         padding: '24px 16px',
       }}
     >
@@ -247,7 +248,22 @@ function LoginFormInner() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div style={{ padding: 32, textAlign: 'center' }}>Loading...</div>}>
+    <Suspense
+      fallback={
+        <div
+          style={{
+            minHeight: '100dvh',
+            background: '#F5F7F5',
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+            padding: 32,
+          }}
+        >
+          Loading...
+        </div>
+      }
+    >
       <LoginFormInner />
     </Suspense>
   );
