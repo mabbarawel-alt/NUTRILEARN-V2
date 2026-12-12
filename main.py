@@ -523,13 +523,37 @@ def _merge_supabase_rows(
             merged.append(local_row)
     return merged
 
+LEGACY_ORPHAN_CHILD_IDS = {"ch-4", "ch-5", "ch-6"}
+
 @app.get("/api/children")
 async def get_children(barangay: Optional[str] = None):
     db = get_local_db()
-    deleted_children = _deleted_set(db, "children")
+    deleted_children = _deleted_set(db, "children") | LEGACY_ORPHAN_CHILD_IDS
+    current_users = await _fetch_merged_users()
+    valid_parent_ids = {
+        str(u.get("id"))
+        for u in current_users
+        if u.get("role") == "parent" and u.get("id")
+    }
+    valid_parent_names = {
+        str(u.get("name") or "").strip().lower()
+        for u in current_users
+        if u.get("role") == "parent" and str(u.get("name") or "").strip()
+    }
+
+    def _is_connected_child(c: Dict[str, Any]) -> bool:
+        cid = str(c.get("id") or "").strip().lower()
+        if cid in deleted_children:
+            return False
+        puid = str(c.get("parentUserId") or c.get("parent_user_id") or "").strip()
+        pname = str(c.get("parentName") or c.get("parent_name") or "").strip().lower()
+        if puid:
+            return puid in valid_parent_ids
+        return bool(pname and pname in valid_parent_names)
+
     local_children = [
         c for c in db.get("children", [])
-        if str(c.get("id") or "").lower() not in deleted_children
+        if _is_connected_child(c)
     ]
     if is_supabase_configured():
         try:
@@ -541,12 +565,23 @@ async def get_children(barangay: Optional[str] = None):
                 if resp.status_code == 200:
                     sb_rows = resp.json()
                     if isinstance(sb_rows, list) and len(sb_rows) > 0:
+                        for row in sb_rows:
+                            rid = str(row.get("id") or "").strip().lower()
+                            if rid in LEGACY_ORPHAN_CHILD_IDS:
+                                try:
+                                    await client.delete(
+                                        f"{SUPABASE_URL}/rest/v1/children?id=eq.{row.get('id')}",
+                                        headers=get_supabase_headers(),
+                                    )
+                                except Exception:
+                                    pass
                         local_filtered = (
                             [c for c in local_children if c.get("barangay") == barangay]
                             if barangay and barangay != "All Barangays"
                             else local_children
                         )
-                        return [_apply_dynamic_age(c) for c in _merge_supabase_rows(sb_rows, local_filtered, deleted_ids=deleted_children)]
+                        merged = _merge_supabase_rows(sb_rows, local_filtered, deleted_ids=deleted_children)
+                        return [_apply_dynamic_age(c) for c in merged if _is_connected_child(c)]
                 else:
                     print("Supabase get children status:", resp.status_code, resp.text)
         except Exception as e:
@@ -598,6 +633,7 @@ async def save_child(child: Dict[str, Any]):
         "birth_date": birth_date,
         "age_months": age_months,
         "sex": child.get("sex", "Male"),
+        "parent_user_id": child.get("parentUserId") or child.get("parent_user_id") or None,
         "parent_name": child.get("parentName") or child.get("parent_name") or "Guardian",
         "parent_phone": child.get("parentPhone") or child.get("parent_phone") or "",
         "barangay": child.get("barangay", "Barangay Manguiring"),
@@ -1299,12 +1335,42 @@ async def delete_user(user_id: str, actor_user_id: Optional[str] = None, email: 
     db = get_local_db()
     local_users = db.get("users", [])
     resolved_id = str((existing_user or {}).get("id") or user_id)
+    target_name = str((existing_user or {}).get("name") or "").strip().lower()
+    is_parent_delete = (existing_user or {}).get("role") == "parent"
     db["users"] = [
         u for u in local_users
         if str(u.get("id")) not in (str(user_id), resolved_id)
         and not (target_email and (u.get("email") or "").strip().lower() == target_email)
     ]
     _mark_deleted(db, "users", user_id, resolved_id, target_email)
+
+    removed_child_ids: List[str] = []
+    removed_group_ids: List[str] = []
+    if is_parent_delete:
+        id_set = {str(user_id), resolved_id}
+        kept_children = []
+        for ch in db.get("children", []):
+            ch_puid = str(ch.get("parentUserId") or ch.get("parent_user_id") or "").strip()
+            ch_pname = str(ch.get("parentName") or ch.get("parent_name") or "").strip().lower()
+            matches = (ch_puid and ch_puid in id_set) or (not ch_puid and target_name and ch_pname == target_name)
+            if matches and ch.get("id"):
+                removed_child_ids.append(str(ch["id"]))
+                _mark_deleted(db, "children", str(ch["id"]))
+            else:
+                kept_children.append(ch)
+        db["children"] = kept_children
+
+        kept_groups = []
+        for g in db.get("groups", []):
+            g_pname = str(g.get("parentName") or "").strip().lower()
+            g_cid = str(g.get("childId") or "")
+            if (g_cid and g_cid in removed_child_ids) or (target_name and g_pname == target_name):
+                if g.get("id"):
+                    removed_group_ids.append(str(g["id"]))
+            else:
+                kept_groups.append(g)
+        db["groups"] = kept_groups
+
     db.setdefault("audit_logs", []).insert(0, {
         "id": f"aud-{secrets.token_hex(4)}",
         "actor": actor_user_id or "Administrator",
@@ -1330,6 +1396,22 @@ async def delete_user(user_id: str, actor_user_id: Optional[str] = None, email: 
                         f"{SUPABASE_URL}/rest/v1/users?email=eq.{target_email}",
                         headers=get_supabase_headers(),
                     )
+                if is_parent_delete:
+                    for del_id in {str(user_id), resolved_id}:
+                        await client.delete(
+                            f"{SUPABASE_URL}/rest/v1/children?parent_user_id=eq.{del_id}",
+                            headers=get_supabase_headers(),
+                        )
+                    for rcid in removed_child_ids:
+                        await client.delete(
+                            f"{SUPABASE_URL}/rest/v1/children?id=eq.{rcid}",
+                            headers=get_supabase_headers(),
+                        )
+                    for rgid in removed_group_ids:
+                        await client.delete(
+                            f"{SUPABASE_URL}/rest/v1/parent_groups?id=eq.{rgid}",
+                            headers=get_supabase_headers(),
+                        )
         except Exception as e:
             print("Supabase delete user error:", e)
 
@@ -1765,7 +1847,22 @@ async def _sync_group_to_supabase(grp: Dict[str, Any]) -> None:
 @app.get("/api/groups")
 async def get_groups():
     db = get_local_db()
-    local_groups = db.get("groups", [])
+    deleted_children = _deleted_set(db, "children") | LEGACY_ORPHAN_CHILD_IDS
+    current_users = await _fetch_merged_users()
+    valid_parent_names = {
+        str(u.get("name") or "").strip().lower()
+        for u in current_users
+        if u.get("role") == "parent" and str(u.get("name") or "").strip()
+    }
+
+    def _is_connected_group(g: Dict[str, Any]) -> bool:
+        cid = str(g.get("childId") or "").strip().lower()
+        if cid and cid in deleted_children:
+            return False
+        pname = str(g.get("parentName") or "").strip().lower()
+        return bool(pname and pname in valid_parent_names)
+
+    local_groups = [g for g in db.get("groups", []) if _is_connected_group(g)]
     if is_supabase_configured():
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
@@ -1775,7 +1872,7 @@ async def get_groups():
                     if isinstance(sb_rows, list) and len(sb_rows) > 0:
                         parsed_sb = [g for g in (_group_from_supabase_row(r) for r in sb_rows) if g is not None]
                         if parsed_sb:
-                            return _merge_supabase_rows(parsed_sb, local_groups)
+                            return [g for g in _merge_supabase_rows(parsed_sb, local_groups) if _is_connected_group(g)]
         except Exception as e:
             print("Supabase get groups error:", e)
     return local_groups

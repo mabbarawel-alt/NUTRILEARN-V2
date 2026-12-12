@@ -16,10 +16,10 @@
       "parent_phone": "mark30@stbkey.com",
       "barangay": "Belen",
       "zone": "Zone 5, Belen",
-      "height_cm": 0.0,
-      "heightCm": 0.0,
-      "weight_kg": 0.0,
-      "weightKg": 0.0,
+      "height_cm": 0,
+      "heightCm": 0,
+      "weight_kg": 0,
+      "weightKg": 0,
       "muac_mm": 0,
       "muacMm": 0,
       "status": "Normal",
@@ -50,10 +50,10 @@
       "parent_phone": "mabbarawel@gbox.ncf.edu.phh",
       "barangay": "Manguring",
       "zone": "Zone 6, Barangay Manguring",
-      "height_cm": 0.0,
-      "heightCm": 0.0,
-      "weight_kg": 0.0,
-      "weightKg": 0.0,
+      "height_cm": 0,
+      "heightCm": 0,
+      "weight_kg": 0,
+      "weightKg": 0,
       "muac_mm": 0,
       "muacMm": 0,
       "status": "Normal",
@@ -67,77 +67,6 @@
       "lastAssessed": "2026-12-06",
       "notes": "Registered by Parent/Guardian. Pending Health Worker measurement.",
       "growthRecords": []
-    },
-    {
-      "name": "Mark Anthony",
-      "first_name": "Mark",
-      "last_name": "Anthony",
-      "age_months": 18,
-      "sex": "Male",
-      "parent_name": "Maria Santos",
-      "parent_phone": "maria.santos@nutrilearn.ph",
-      "barangay": "Manguring",
-      "height_cm": 75.0,
-      "weight_kg": 9.0,
-      "muac_mm": 125,
-      "status": "Normal",
-      "hfa_status": "Normal",
-      "wfh_status": "Normal",
-      "wfa_status": "Normal",
-      "muac_status": "Normal",
-      "deworming_status": "Up to Date",
-      "deworming_date": "2026-10-22",
-      "deworming_next_date": "2027-04-22",
-      "improved": false,
-      "last_assessed": "2026-10-22",
-      "notes": "Nakatala ng magulang na si Maria Santos.",
-      "id": "ch-6"
-    },
-    {
-      "first_name": "aki",
-      "last_name": "",
-      "age_months": 35,
-      "sex": "Male",
-      "parent_name": "mama",
-      "parent_phone": "mama",
-      "barangay": "Manguring",
-      "height_cm": 75.0,
-      "weight_kg": 9.5,
-      "muac_mm": 125,
-      "status": "Normal",
-      "hfa_status": "Normal",
-      "wfh_status": "Normal",
-      "wfa_status": "Normal",
-      "muac_status": "Normal",
-      "improved": false,
-      "last_assessed": "2026-10-15",
-      "notes": "Bagong rehistro kan magulang na si mama. Initial record: 75cm, 9.5kg.",
-      "id": "ch-5"
-    },
-    {
-      "id": "ch-4",
-      "name": "Sam Santos",
-      "first_name": "Sam",
-      "last_name": "Santos",
-      "age_months": 18,
-      "sex": "Male",
-      "parent_name": "BB Santos",
-      "parent_phone": "0917-000-1122",
-      "barangay": "Barangay Belen",
-      "height_cm": 75.0,
-      "weight_kg": 9.5,
-      "muac_mm": 125,
-      "status": "Normal",
-      "hfa_status": "Normal",
-      "wfh_status": "Normal",
-      "wfa_status": "Normal",
-      "muac_status": "Normal",
-      "deworming_status": "Up to Date",
-      "deworming_date": "2026-05-10",
-      "deworming_next_date": "2026-11-10",
-      "improved": false,
-      "last_assessed": "2026-10-13",
-      "notes": "Bagong rehistro kan magulang na si BB. Initial record: 75cm, 9.5kg."
     },
     {
       "id": "ch-102",
@@ -251,7 +180,9 @@
       "caseCloseNote": "",
       "case_status": "Active",
       "case_closed_date": "",
-      "case_close_note": ""
+      "case_close_note": "",
+      "parent_user_id": "usr-2",
+      "parentUserId": "usr-2"
     }
   ],
   "monthly_reports": [
@@ -288,7 +219,7 @@
   "announcements": [
     {
       "id": "ann-1",
-      "title": "Community Nutrition Seminar \u2014 September 2026",
+      "title": "Community Nutrition Seminar — September 2026",
       "category": "Seminar",
       "targetZones": "All Zones, Barangay Manguring",
       "targetBarangays": [
@@ -299,10 +230,10 @@
       "content": "The Barangay Manguring Health Center is organizing a community nutrition seminar covering IYCF best practices, malnutrition prevention, and complementary feeding. Parents/Guardians from every zone are invited. Health workers are requested to coordinate attendance with their assigned groups.",
       "eventDate": "Sat, September 5, 2026",
       "relayByDate": "August 29",
-      "eventTime": "9:00 AM \u2013 12:00 PM",
+      "eventTime": "9:00 AM – 12:00 PM",
       "location": "Barangay Manguring Covered Court, Calabanga",
       "status": "relayed",
-      "statusText": "\u2713 Relayed to Parents/Guardians by Nurse Ana Reyes",
+      "statusText": "✓ Relayed to Parents/Guardians by Nurse Ana Reyes",
       "relayedBy": "Nurse Ana Reyes",
       "authorName": "Dr. Jose Lim",
       "authorRole": "mho",
@@ -314,7 +245,7 @@
     },
     {
       "id": "ann-2",
-      "title": "Monthly Weight Monitoring Drive \u2014 September",
+      "title": "Monthly Weight Monitoring Drive — September",
       "category": "Reminder",
       "targetZones": "All Zones, Barangay Manguring",
       "targetBarangays": [
@@ -325,7 +256,7 @@
       "content": "All Health Workers are directed to conduct monthly anthropometric monitoring for enrolled children. Completed weight and height data must be submitted via NutriLearn by September 30, 2026. Parents/Guardians of children flagged as at risk or underweight should be prioritized.",
       "eventDate": "Thu, September 10, 2026",
       "relayByDate": "September 3",
-      "eventTime": "8:00 AM \u2013 4:00 PM",
+      "eventTime": "8:00 AM – 4:00 PM",
       "location": "Manguring Health Center, Zone 2",
       "status": "overdue",
       "statusText": "Relay overdue",
@@ -340,9 +271,9 @@
     },
     {
       "id": "ann-3",
-      "title": "Updated WHO IYCF Guidelines 2026 \u2014 Training",
+      "title": "Updated WHO IYCF Guidelines 2026 — Training",
       "category": "Update",
-      "targetZones": "Zones 1\u20136, Barangay Manguring",
+      "targetZones": "Zones 1–6, Barangay Manguring",
       "targetBarangays": [
         "Barangay Manguiring",
         "Barangay Manguring"
@@ -351,7 +282,7 @@
       "content": "The WHO has released updated Infant and Young Child Feeding (IYCF) guidelines. A briefing for all Health Workers will be held before the content is shared with Parents/Guardians through NutriLearn modules. Attendance is mandatory.",
       "eventDate": "Fri, September 18, 2026",
       "relayByDate": "September 11",
-      "eventTime": "1:00 PM \u2013 3:00 PM",
+      "eventTime": "1:00 PM – 3:00 PM",
       "location": "Manguring Barangay Hall, Zone 4",
       "status": "overdue",
       "statusText": "Relay overdue",
@@ -494,31 +425,31 @@
       "lessons": [
         {
           "title": "Wasting vs Underweight: Understanding Growth Failure",
-          "icon": "\ud83d\udccf",
+          "icon": "📏",
           "content": "Wasting reflects acute recent weight loss, while underweight reflects low weight-for-age needing catch-up feeding.",
           "completed": false
         },
         {
           "title": "The First 1,000 Days Window",
-          "icon": "\u23f3",
+          "icon": "⏳",
           "content": "Nutrition from conception to a child's second birthday permanently shapes brain architecture and physical stature.",
           "completed": false
         },
         {
           "title": "Critical Micronutrient Deficiencies",
-          "icon": "\ud83d\udd2c",
+          "icon": "🔬",
           "content": "Recognizing vitamin A, iron deficiency anemia, and zinc deficiency signs in community health checks.",
           "completed": false
         },
         {
           "title": "Growth Chart Interpretation",
-          "icon": "\ud83d\udcc8",
+          "icon": "📈",
           "content": "How to plot and read WHO Z-score growth curves correctly to prevent faltering early.",
           "completed": false
         },
         {
           "title": "Catch-up Growth Intervention Protocols",
-          "icon": "\ud83c\udf31",
+          "icon": "🌱",
           "content": "Immediate actionable steps when a child begins crossing downward percentile thresholds.",
           "completed": false
         }
@@ -539,37 +470,37 @@
       "lessons": [
         {
           "title": "When to Start: The 6-Month Mark",
-          "icon": "\ud83c\udf7c",
+          "icon": "🍼",
           "content": "Why introducing foods before 6 months increases infection risk and delays proper gut maturation.",
           "completed": false
         },
         {
           "title": "Texture Progression from Puree to Solids",
-          "icon": "\ud83e\udd63",
+          "icon": "🥣",
           "content": "Moving safely from smooth purees to practical mashed family foods without choking hazards.",
           "completed": false
         },
         {
           "title": "Meal Frequency & Portions by Age Band",
-          "icon": "\u23f0",
+          "icon": "⏰",
           "content": "2-3 meals daily at 6-8 months, transitioning to 3-4 meals plus nutritious snacks at 9-23 months.",
           "completed": false
         },
         {
           "title": "Energy Density: Fortifying Lugaw",
-          "icon": "\u26a1",
+          "icon": "⚡",
           "content": "Transforming plain water lugaw into nutrient-dense porridge with egg yolk, crushed seeds, and greens.",
           "completed": false
         },
         {
           "title": "Safe Water & Meal Preparation Hygiene",
-          "icon": "\ud83e\uddfc",
+          "icon": "🧼",
           "content": "Handwashing and sanitary food storage techniques to prevent diarrheal disease.",
           "completed": false
         },
         {
           "title": "Responsive Cue Recognition",
-          "icon": "\ud83d\udc76",
+          "icon": "👶",
           "content": "Reading baby's natural cues for hunger and fullness without coercive feeding.",
           "completed": false
         }
@@ -590,49 +521,49 @@
       "lessons": [
         {
           "title": "Pinggang Pinoy Food Group Proportions",
-          "icon": "\ud83c\udf7d\ufe0f",
+          "icon": "🍽️",
           "content": "Mastering Go, Grow, and Glow balance tailored for growing toddlers and nursing mothers.",
           "completed": false
         },
         {
           "title": "Malunggay: The Miracle Local Superfood",
-          "icon": "\ud83c\udf3f",
+          "icon": "🌿",
           "content": "High calcium, iron, and vitamin A content in fresh backyard moringa leaves.",
           "completed": false
         },
         {
           "title": "Monggo & Legumes as Complete Proteins",
-          "icon": "\ud83c\udf72",
+          "icon": "🍲",
           "content": "Combining legumes with rice to deliver high-quality amino acids at minimal household expense.",
           "completed": false
         },
         {
           "title": "One Egg a Day: Healthy Growth Support",
-          "icon": "\ud83e\udd5a",
+          "icon": "🥚",
           "content": "Clinical evidence on how 1 egg daily provides choline, DHA, and bioavailable protein for healthy growth.",
           "completed": false
         },
         {
           "title": "Nutrient-Dense Local Root Crops",
-          "icon": "\ud83c\udf60",
+          "icon": "🍠",
           "content": "Yellow camote and gabi as vitamin-rich carbohydrate sources superior to refined white flour.",
           "completed": false
         },
         {
           "title": "Budget Smart Marketing & Ingredient Sourcing",
-          "icon": "\ud83d\uded2",
+          "icon": "🛒",
           "content": "How to stretch PHP 150-200 to feed a family of four nutrient-dense whole foods.",
           "completed": false
         },
         {
           "title": "Cooking Methods that Preserve Vitamins",
-          "icon": "\ud83c\udf73",
+          "icon": "🍳",
           "content": "Steaming and quick simmering techniques that prevent heat-sensitive micronutrient breakdown.",
           "completed": false
         },
         {
           "title": "Batch Meal Prep for Busy Caregivers",
-          "icon": "\ud83c\udf71",
+          "icon": "🍱",
           "content": "Time-saving storage and reheating strategies for community health workers and working parents.",
           "completed": false
         }
@@ -653,25 +584,25 @@
       "lessons": [
         {
           "title": "Responsive Feeding: Talking & Encouragement",
-          "icon": "\ud83d\udde3\ufe0f",
+          "icon": "🗣️",
           "content": "Feed slowly and patiently with encouragement, never force-feeding. Maintain eye contact and smile.",
           "completed": false
         },
         {
           "title": "Handling Picky Eating with Patience",
-          "icon": "\ud83e\udd66",
+          "icon": "🥦",
           "content": "A child may need to see, touch, and smell a new vegetable 10 to 15 times before accepting it.",
           "completed": false
         },
         {
           "title": "Creating a Screen-Free Mealtime Routine",
-          "icon": "\ud83d\udcf1",
+          "icon": "📱",
           "content": "Eating in front of screens disconnects children from internal fullness cues and slows chewing.",
           "completed": false
         },
         {
           "title": "Self-Feeding & Fine Motor Skill Development",
-          "icon": "\ud83d\udc76",
+          "icon": "👶",
           "content": "Offer safe finger foods to build hand-eye coordination and healthy eating confidence.",
           "completed": false
         }
@@ -692,19 +623,19 @@
       "lessons": [
         {
           "title": "2026 Revised Anthropometric Screening Criteria",
-          "icon": "\ud83d\udccb",
+          "icon": "📋",
           "content": "Precision cutoff points for weight-for-age Z-scores and community MUAC triage requirements.",
           "completed": false
         },
         {
           "title": "Small-Quantity Lipid-Based Supplements (SQ-LNS)",
-          "icon": "\ud83d\udc8a",
+          "icon": "💊",
           "content": "Evidence-backed supplementation protocols for infants aged 6-23 months at nutritional risk.",
           "completed": false
         },
         {
           "title": "BHW Community Action & Rapid Referral Pathways",
-          "icon": "\ud83c\udfe5",
+          "icon": "🏥",
           "content": "Standardized triage workflows connecting barangay health stations to Municipal Health Offices.",
           "completed": false
         }
@@ -1462,5 +1393,15 @@
       "zoneCount": 7,
       "createdAt": "2026-12-06"
     }
-  ]
+  ],
+  "deleted_ids": {
+    "users": [],
+    "children": [
+      "ch-4",
+      "ch-5",
+      "ch-6"
+    ],
+    "announcements": [],
+    "barangays": []
+  }
 }

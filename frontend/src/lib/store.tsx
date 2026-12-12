@@ -211,9 +211,11 @@ const REMOVED_DEMO_PARENT_NAMES = new Set([
   'rose dela cruz',
   'linda mendoza',
   'joanna bautista',
+  'mama',
+  'bb santos',
 ]);
 const REMOVED_DEMO_USER_IDS = new Set(['usr-4', 'usr-6']);
-const REMOVED_DEMO_CHILD_IDS = new Set(['ch-101', 'ch-103', 'ch-104', 'ch-105', 'ch-106', 'ch-107']);
+const REMOVED_DEMO_CHILD_IDS = new Set(['ch-4', 'ch-5', 'ch-6', 'ch-101', 'ch-103', 'ch-104', 'ch-105', 'ch-106', 'ch-107']);
 const REMOVED_DEMO_GROUP_IDS = new Set(['pgg-2', 'pgg-3', 'pgg-4', 'pgg-5', 'pgg-6', 'pgg-7']);
 
 function sanitizeUsersList(list: User[]): User[] {
@@ -242,6 +244,31 @@ function sanitizeChildrenList(list: Child[]): Child[] {
           : c
       )
     );
+}
+
+function filterConnectedChildren(children: Child[], usersList: User[]): Child[] {
+  const parents = usersList.filter((u) => u.role === 'parent');
+  const validIds = new Set(parents.map((p) => p.id));
+  const validNames = new Set(parents.map((p) => (p.name || '').trim().toLowerCase()).filter(Boolean));
+  return children.filter((c) => {
+    if (c.parentUserId) return validIds.has(c.parentUserId);
+    const normParent = (c.parentName || '').trim().toLowerCase();
+    return Boolean(normParent && validNames.has(normParent));
+  });
+}
+
+function filterConnectedGroups(groups: ParentGroupFamily[], usersList: User[]): ParentGroupFamily[] {
+  const validNames = new Set(
+    usersList
+      .filter((u) => u.role === 'parent')
+      .map((p) => (p.name || '').trim().toLowerCase())
+      .filter(Boolean)
+  );
+  return groups.filter((g) => {
+    if (g.childId && REMOVED_DEMO_CHILD_IDS.has(g.childId)) return false;
+    const normParent = (g.parentName || '').trim().toLowerCase();
+    return Boolean(normParent && validNames.has(normParent));
+  });
 }
 
 function withDynamicGroupAges(groups: ParentGroupFamily[], children: Child[]): ParentGroupFamily[] {
@@ -364,11 +391,17 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
     writeStorage(STORAGE_KEYS.users, storedUsers);
     setUsers(storedUsers);
     setBarangays(readStorage<Barangay[]>(STORAGE_KEYS.barangays, SEED_BARANGAYS));
-    const storedChildren = sanitizeChildrenList(readStorage<Child[]>(STORAGE_KEYS.children, SEED_CHILDREN));
+    const storedChildren = filterConnectedChildren(
+      sanitizeChildrenList(readStorage<Child[]>(STORAGE_KEYS.children, SEED_CHILDREN)),
+      storedUsers
+    );
     writeStorage(STORAGE_KEYS.children, storedChildren);
     setChildrenList(storedChildren);
     const storedGroups = withDynamicGroupAges(
-      sanitizeParentGroupsList(readStorage<ParentGroupFamily[]>(STORAGE_KEYS.groups, SEED_PARENT_GROUPS)),
+      filterConnectedGroups(
+        sanitizeParentGroupsList(readStorage<ParentGroupFamily[]>(STORAGE_KEYS.groups, SEED_PARENT_GROUPS)),
+        storedUsers
+      ),
       storedChildren
     );
     writeStorage(STORAGE_KEYS.groups, storedGroups);
@@ -440,6 +473,7 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
           nutriApi.getJson<ParentGroupFamily[]>('/groups'),
         ]);
       const pendingQueue = nutriApi.getQueue();
+      let authoritativeUsersSnapshot: User[] | null = null;
       if (Array.isArray(srvUsers) && srvUsers.length > 0) {
         const pendingUserMarkers = new Set(
           pendingQueue
@@ -463,6 +497,7 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
             };
           })
         );
+        authoritativeUsersSnapshot = sanitizedSrvUsers;
         setUsers((prev) => {
           const merged = sanitizedSrvUsers.map((srvU) => {
             const srvEmail = (srvU.email || '').toLowerCase();
@@ -526,8 +561,12 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
         }
       }
       let latestChildrenSnapshot: Child[] | null = null;
+      const activeUsersRef = authoritativeUsersSnapshot || sanitizeUsersList(readStorage<User[]>(STORAGE_KEYS.users, SEED_USERS));
       if (Array.isArray(srvChildren) && (srvChildren.length > 0 || !pendingQueue.some((q) => q.path.startsWith('/children')))) {
-        const normalized = sanitizeChildrenList(srvChildren.map(normalizeServerChild));
+        const normalized = filterConnectedChildren(
+          sanitizeChildrenList(srvChildren.map(normalizeServerChild)),
+          activeUsersRef
+        );
         latestChildrenSnapshot = normalized;
         setChildrenList(normalized);
         writeStorage(STORAGE_KEYS.children, normalized);
@@ -570,7 +609,10 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
       }
       if (Array.isArray(srvGroups) && srvGroups.length > 0) {
         const refChildren = latestChildrenSnapshot || sanitizeChildrenList(readStorage<Child[]>(STORAGE_KEYS.children, SEED_CHILDREN));
-        const sanitizedGroups = withDynamicGroupAges(sanitizeParentGroupsList(srvGroups), refChildren);
+        const sanitizedGroups = withDynamicGroupAges(
+          filterConnectedGroups(sanitizeParentGroupsList(srvGroups), activeUsersRef),
+          refChildren
+        );
         setParentGroups(sanitizedGroups);
         writeStorage(STORAGE_KEYS.groups, sanitizedGroups);
       }
@@ -1416,6 +1458,24 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
         writeStorage(STORAGE_KEYS.users, next);
         return next;
       });
+      if (target.role === 'parent') {
+        const normTargetName = (target.name || '').trim().toLowerCase();
+        setChildrenList((prev) => {
+          const next = prev.filter((c) => {
+            if (c.parentUserId) return c.parentUserId !== userId;
+            return !(c.parentName.trim().toLowerCase() === normTargetName && sameBarangay(c.barangay, target.barangay));
+          });
+          writeStorage(STORAGE_KEYS.children, next);
+          return next;
+        });
+        setParentGroups((prev) => {
+          const next = prev.filter(
+            (g) => !(g.parentName.trim().toLowerCase() === normTargetName && sameBarangay(g.barangay, target.barangay))
+          );
+          writeStorage(STORAGE_KEYS.groups, next);
+          return next;
+        });
+      }
       await nutriApi.send(
         'DELETE',
         `/users/${encodeURIComponent(userId)}?actor_user_id=${encodeURIComponent(currentUser?.id || '')}&email=${encodeURIComponent(target.email || '')}`

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import { MobileShell } from '@/components/MobileShell';
-import { getFullZonesForBarangay, normalizeBarangayName } from '@/lib/barangayUtils';
+import { getFullZonesForBarangay, normalizeBarangayName, sameBarangay } from '@/lib/barangayUtils';
 import { useNutri } from '@/lib/store';
 import { Child, ChildNutritionStatus } from '@/lib/types';
 import { computeAgeInMonths, evaluateWhoAnthropometry, formatAgeMonths, validateChildRecordInput } from '@/lib/whoCalculator';
@@ -15,7 +15,7 @@ function NewChildRecordInner() {
   const searchParams = useSearchParams();
   const editingId = searchParams.get('childId') || '';
 
-  const { currentUser, barangays, childrenList, saveChildRecord } = useNutri();
+  const { currentUser, users, barangays, childrenList, saveChildRecord } = useNutri();
   const bhwBarangay = normalizeBarangayName(currentUser?.barangay);
   const availableZones = getFullZonesForBarangay(bhwBarangay, barangays);
   const existingChild = editingId ? childrenList.find((c) => c.id === editingId) : undefined;
@@ -111,6 +111,12 @@ function NewChildRecordInner() {
       recordedBy: currentUser?.name || 'Nurse Ana Reyes',
     };
 
+    const matchedParentUser = users.find(
+      (u) =>
+        u.role === 'parent' &&
+        sameBarangay(u.barangay, bhwBarangay) &&
+        u.name.trim().toLowerCase() === parentName.trim().toLowerCase()
+    );
     const record: Child = {
       id: existingChild?.id || `ch-${Date.now()}`,
       name: childName.trim(),
@@ -118,7 +124,7 @@ function NewChildRecordInner() {
       ageMonths,
       ageUnit: 'Months',
       sex: gender,
-      parentUserId: existingChild?.parentUserId,
+      parentUserId: existingChild?.parentUserId || matchedParentUser?.id,
       parentName: parentName.trim(),
       parentPhone: existingChild?.parentPhone || '',
       barangay: bhwBarangay,
