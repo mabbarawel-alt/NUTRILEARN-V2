@@ -439,9 +439,32 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
           nutriApi.getJson<Barangay[]>('/barangays'),
           nutriApi.getJson<ParentGroupFamily[]>('/groups'),
         ]);
+      const pendingQueue = nutriApi.getQueue();
       if (Array.isArray(srvUsers) && srvUsers.length > 0) {
+        const pendingUserMarkers = new Set(
+          pendingQueue
+            .filter((q) => q.method === 'POST' && (q.path.startsWith('/users') || q.path.startsWith('/auth/register')))
+            .flatMap((q) => {
+              const b = (q.body || {}) as Record<string, unknown>;
+              return [String(b.id || ''), String(b.email || '').toLowerCase()].filter(Boolean);
+            })
+        );
+        const sanitizedSrvUsers = sanitizeUsersList(
+          srvUsers.map((srvU) => {
+            const srvEmail = (srvU.email || '').toLowerCase();
+            return {
+              ...srvU,
+              email: srvEmail || srvU.email,
+              isSuperAdmin: Boolean(
+                srvU.isSuperAdmin ||
+                  srvU.id === 'usr-admin' ||
+                  srvEmail === 'mho@nutrilearn.ph'
+              ),
+            };
+          })
+        );
         setUsers((prev) => {
-          const merged = srvUsers.map((srvU) => {
+          const merged = sanitizedSrvUsers.map((srvU) => {
             const srvEmail = (srvU.email || '').toLowerCase();
             const localMatch = prev.find(
               (lu) => lu.id === srvU.id || (srvEmail && lu.email.toLowerCase() === srvEmail)
@@ -464,9 +487,13 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
             }
             return combined;
           });
+          // Only preserve local-only users that are still queued for offline upload
           for (const lu of prev) {
-            const luEmail = lu.email.toLowerCase();
-            if (!merged.some((mu) => mu.id === lu.id || (luEmail && mu.email.toLowerCase() === luEmail))) {
+            const luEmail = (lu.email || '').toLowerCase();
+            const existsOnServer = merged.some(
+              (mu) => mu.id === lu.id || (luEmail && mu.email.toLowerCase() === luEmail)
+            );
+            if (!existsOnServer && (pendingUserMarkers.has(lu.id) || (luEmail && pendingUserMarkers.has(luEmail)))) {
               merged.push(lu);
             }
           }
@@ -474,15 +501,38 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
           writeStorage(STORAGE_KEYS.users, sanitizedMerged);
           return sanitizedMerged;
         });
+
+        const activeSess = readStorage<User | null>(STORAGE_KEYS.session, null);
+        if (activeSess) {
+          const sessEmail = (activeSess.email || '').toLowerCase();
+          const matchedServerUser = sanitizedSrvUsers.find(
+            (su) => su.id === activeSess.id || (sessEmail && su.email.toLowerCase() === sessEmail)
+          );
+          if (matchedServerUser) {
+            if (matchedServerUser.status !== 'Active') {
+              setCurrentUser(null);
+              writeStorage(STORAGE_KEYS.session, null);
+            } else {
+              const refreshedSession: User = { ...activeSess, ...matchedServerUser };
+              delete refreshedSession.passwordHash;
+              delete refreshedSession.passwordSalt;
+              setCurrentUser(refreshedSession);
+              writeStorage(STORAGE_KEYS.session, refreshedSession);
+            }
+          } else if (!pendingUserMarkers.has(activeSess.id) && !(sessEmail && pendingUserMarkers.has(sessEmail))) {
+            setCurrentUser(null);
+            writeStorage(STORAGE_KEYS.session, null);
+          }
+        }
       }
       let latestChildrenSnapshot: Child[] | null = null;
-      if (Array.isArray(srvChildren) && srvChildren.length > 0) {
+      if (Array.isArray(srvChildren) && (srvChildren.length > 0 || !pendingQueue.some((q) => q.path.startsWith('/children')))) {
         const normalized = sanitizeChildrenList(srvChildren.map(normalizeServerChild));
         latestChildrenSnapshot = normalized;
         setChildrenList(normalized);
         writeStorage(STORAGE_KEYS.children, normalized);
       }
-      if (Array.isArray(srvAnns) && srvAnns.length > 0) {
+      if (Array.isArray(srvAnns) && (srvAnns.length > 0 || !pendingQueue.some((q) => q.path.startsWith('/announcements')))) {
         const cleanedAnns = sanitizeAnnouncementsList(srvAnns);
         setAnnouncements(cleanedAnns);
         writeStorage(STORAGE_KEYS.announcements, cleanedAnns);
@@ -763,14 +813,33 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
 
       const registerBody = {
         ...payload,
+        id: userId,
         barangay: assignedBarangay,
         zone: fullLocation,
         role: 'parent',
         registeredDate: newUser.registeredDate,
+        children: (payload.children || [])
+          .filter((c) => c.fullName.trim())
+          .map((c, idx) => ({
+            ...c,
+            id: newChildren[idx]?.id || `ch-${Date.now()}-${idx}`,
+          })),
       };
-      const res = await nutriApi.directPost<{ user: User; children: Child[] }>('/auth/register', registerBody);
+      const res = await nutriApi.directPost<{ user: User; children: Record<string, unknown>[] }>('/auth/register', registerBody);
       if (!res.ok && res.status === 0) {
         nutriApi.enqueue('POST', '/auth/register', registerBody, `reg-${email}`);
+      } else if (res.ok && res.data?.user) {
+        const srvUser = { ...newUser, ...res.data.user };
+        const syncedUsers = nextUsers.map((u) => (u.id === userId ? srvUser : u));
+        setUsers(syncedUsers);
+        writeStorage(STORAGE_KEYS.users, syncedUsers);
+        if (Array.isArray(res.data.children) && res.data.children.length > 0) {
+          const srvChildren = res.data.children.map(normalizeServerChild);
+          const mergedKids = childrenList.filter((c) => !newChildren.some((nc) => nc.id === c.id));
+          const finalKids = sanitizeChildrenList([...srvChildren, ...mergedKids]);
+          setChildrenList(finalKids);
+          writeStorage(STORAGE_KEYS.children, finalKids);
+        }
       }
 
       const cleanSession = { ...newUser };
@@ -1156,16 +1225,18 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
 
   const updateAnnouncement = useCallback(
     async (annId: string, updates: Partial<Omit<Announcement, 'id' | 'createdAt'>>) => {
+      const existing = announcements.find((a) => a.id === annId);
+      const mergedPayload = existing ? { ...existing, ...updates } : { id: annId, ...updates };
       setAnnouncements((prev) => {
         const next = prev.map((a) => (a.id === annId ? { ...a, ...updates } : a));
         writeStorage(STORAGE_KEYS.announcements, next);
         return next;
       });
-      await nutriApi.send('PUT', `/announcements/${encodeURIComponent(annId)}`, updates, `ann-edit-${annId}`);
+      await nutriApi.send('PUT', `/announcements/${encodeURIComponent(annId)}`, mergedPayload, `ann-edit-${annId}`);
       addAuditLog('Updated Announcement', 'Announcements', `Updated "${updates.title || annId}"`);
       showToast('Announcement updated.', 'success');
     },
-    [addAuditLog, showToast]
+    [announcements, addAuditLog, showToast]
   );
 
   const saveUserAccount = useCallback(
@@ -1225,17 +1296,27 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
           showToast('Only the Super Admin can modify Administrator accounts.', 'error');
           return;
         }
+        const mergedUser = {
+          ...(targetExisting || {}),
+          ...userData,
+          displayRole: roleLabels[role],
+        };
         setUsers((prev) => {
           const next = prev.map((u) =>
-            u.id === userData.id
-              ? { ...u, ...userData, displayRole: roleLabels[role] }
-              : u
+            u.id === userData.id ? { ...u, ...mergedUser } : u
           );
           writeStorage(STORAGE_KEYS.users, next);
           return next;
         });
+        if (currentUser && currentUser.id === userData.id) {
+          const nextSess = { ...currentUser, ...mergedUser };
+          delete nextSess.passwordHash;
+          delete nextSess.passwordSalt;
+          setCurrentUser(nextSess);
+          writeStorage(STORAGE_KEYS.session, nextSess);
+        }
         await nutriApi.send('PUT', `/users/${encodeURIComponent(userData.id)}`, {
-          ...userData,
+          ...mergedUser,
           actorUserId: currentUser?.id,
         });
         addAuditLog('Updated User Account', 'User Management', `Updated ${userData.name || userData.id}`);
@@ -1271,6 +1352,7 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
       await nutriApi.send('PUT', `/users/${encodeURIComponent(userId)}`, {
+        ...(target || {}),
         status: nextStatus,
         actorUserId: currentUser?.id,
       });
@@ -1297,6 +1379,7 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
       await nutriApi.send('PUT', `/users/${encodeURIComponent(userId)}`, {
+        ...(target || {}),
         password: newPassword,
         mustChangePassword: requireChange,
         actorUserId: currentUser?.id,
@@ -1335,7 +1418,7 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
       });
       await nutriApi.send(
         'DELETE',
-        `/users/${encodeURIComponent(userId)}?actor_user_id=${encodeURIComponent(currentUser?.id || '')}`
+        `/users/${encodeURIComponent(userId)}?actor_user_id=${encodeURIComponent(currentUser?.id || '')}&email=${encodeURIComponent(target.email || '')}`
       );
       addAuditLog('Removed User Account', 'User Management', `Removed ${target.name} (${target.email})`);
       showToast(`Removed account for ${target.name}.`, 'info');

@@ -61,16 +61,52 @@ def get_local_db() -> Dict[str, Any]:
         "activity_logs": [],
         "correction_requests": [],
         "audit_logs": [],
+        "deleted_ids": {
+            "users": [],
+            "children": [],
+            "announcements": [],
+            "barangays": [],
+        },
     }
     if LOCAL_DB_FILE.exists():
         try:
             with open(LOCAL_DB_FILE, "r", encoding="utf-8") as f:
                 loaded = json.load(f)
                 if isinstance(loaded, dict):
-                    return {**defaults, **loaded}
+                    merged = {**defaults, **loaded}
+                    if not isinstance(merged.get("deleted_ids"), dict):
+                        merged["deleted_ids"] = dict(defaults["deleted_ids"])
+                    else:
+                        merged["deleted_ids"] = {**defaults["deleted_ids"], **merged["deleted_ids"]}
+                    return merged
         except Exception:
             pass
     return defaults
+
+def _deleted_set(db: Dict[str, Any], bucket: str) -> set:
+    raw = (db.get("deleted_ids") or {}).get(bucket) or []
+    return {str(x).strip().lower() for x in raw if str(x).strip()}
+
+def _mark_deleted(db: Dict[str, Any], bucket: str, *identifiers: Optional[str]) -> None:
+    deleted = db.setdefault("deleted_ids", {})
+    items = list(deleted.get(bucket) or [])
+    existing = {str(x).strip().lower() for x in items}
+    for ident in identifiers:
+        val = str(ident or "").strip()
+        if val and val.lower() not in existing:
+            items.append(val)
+            existing.add(val.lower())
+    deleted[bucket] = items[-500:]
+
+def _unmark_deleted(db: Dict[str, Any], bucket: str, *identifiers: Optional[str]) -> None:
+    deleted = db.get("deleted_ids")
+    if not isinstance(deleted, dict):
+        return
+    targets = {str(ident or "").strip().lower() for ident in identifiers if str(ident or "").strip()}
+    if not targets:
+        return
+    items = deleted.get(bucket) or []
+    deleted[bucket] = [x for x in items if str(x).strip().lower() not in targets]
 
 def save_local_db(data: Dict[str, Any]):
     try:
@@ -242,7 +278,14 @@ def _user_from_supabase_row(row: Dict[str, Any]) -> Dict[str, Any]:
     return mapped
 
 async def _fetch_merged_users() -> List[Dict[str, Any]]:
-    local_users = [dict(u) for u in get_local_db().get("users", [])]
+    db = get_local_db()
+    deleted_markers = _deleted_set(db, "users")
+    local_users = [
+        dict(u)
+        for u in db.get("users", [])
+        if str(u.get("id") or "").lower() not in deleted_markers
+        and str(u.get("email") or "").strip().lower() not in deleted_markers
+    ]
     if not is_supabase_configured():
         return local_users
 
@@ -258,24 +301,27 @@ async def _fetch_merged_users() -> List[Dict[str, Any]]:
         print("Supabase get users error:", e)
         return local_users
 
-    if not isinstance(sb_rows, list):
+    if not isinstance(sb_rows, list) or len(sb_rows) == 0:
         return local_users
 
-    merged = [dict(u) for u in local_users]
+    # Supabase returned rows (service key active): treat Supabase as authoritative,
+    # enriching each row with matching local metadata (e.g., lastLogin/passwordIterations).
+    merged: List[Dict[str, Any]] = []
     for sb_row in sb_rows:
         mapped = _user_from_supabase_row(sb_row)
-        uid = mapped.get("id")
+        uid = str(mapped.get("id") or "")
         email = (mapped.get("email") or "").lower()
-        idx = next(
+        if uid.lower() in deleted_markers or (email and email in deleted_markers):
+            continue
+        existing = next(
             (
-                i for i, u in enumerate(merged)
-                if (uid and str(u.get("id")) == str(uid))
+                u for u in local_users
+                if (uid and str(u.get("id")) == uid)
                 or (email and (u.get("email") or "").lower() == email)
             ),
             None,
         )
-        if idx is not None:
-            existing = merged[idx]
+        if existing is not None:
             combined = {**existing}
             for k, v in mapped.items():
                 if v not in (None, ""):
@@ -286,7 +332,7 @@ async def _fetch_merged_users() -> List[Dict[str, Any]]:
                 or combined.get("id") == "usr-admin"
                 or (combined.get("email") or "").lower() == "mho@nutrilearn.ph"
             )
-            merged[idx] = combined
+            merged.append(combined)
         else:
             merged.append(mapped)
 
@@ -328,6 +374,7 @@ async def health_check():
         "app": "NutriLearn",
         "version": "2.4.0",
         "supabase_configured": is_supabase_configured(),
+        "supabase_service_key_set": bool(os.getenv("SUPABASE_SERVICE_KEY")),
         "supabase_url": SUPABASE_URL if is_supabase_configured() else None
     }
 
@@ -339,17 +386,21 @@ def _merge_supabase_rows(
     local_rows: List[Dict[str, Any]],
     id_key: str = "id",
     fallback_id_key: Optional[str] = None,
+    deleted_ids: Optional[set] = None,
 ) -> List[Dict[str, Any]]:
     """Merge Supabase rows with local_db.json rows so app-only fields and local-only records are preserved."""
     def _row_key(item: Dict[str, Any]) -> str:
         val = item.get(id_key) or (item.get(fallback_id_key) if fallback_id_key else None)
         return str(val) if val is not None else ""
 
-    local_by_id = {_row_key(r): r for r in local_rows if _row_key(r)}
+    del_set = deleted_ids or set()
+    local_by_id = {_row_key(r): r for r in local_rows if _row_key(r) and _row_key(r).lower() not in del_set}
     merged: List[Dict[str, Any]] = []
     seen: set = set()
     for row in sb_rows:
         rid = _row_key(row)
+        if rid and rid.lower() in del_set:
+            continue
         local_match = local_by_id.get(rid, {})
         non_null_sb = {k: v for k, v in row.items() if v is not None}
         merged.append({**local_match, **non_null_sb})
@@ -357,6 +408,8 @@ def _merge_supabase_rows(
             seen.add(rid)
     for local_row in local_rows:
         rid = _row_key(local_row)
+        if rid and rid.lower() in del_set:
+            continue
         if not rid or rid not in seen:
             merged.append(local_row)
     return merged
@@ -364,7 +417,11 @@ def _merge_supabase_rows(
 @app.get("/api/children")
 async def get_children(barangay: Optional[str] = None):
     db = get_local_db()
-    local_children = db.get("children", [])
+    deleted_children = _deleted_set(db, "children")
+    local_children = [
+        c for c in db.get("children", [])
+        if str(c.get("id") or "").lower() not in deleted_children
+    ]
     if is_supabase_configured():
         try:
             url = f"{SUPABASE_URL}/rest/v1/children?select=*&order=last_assessed.desc"
@@ -380,7 +437,7 @@ async def get_children(barangay: Optional[str] = None):
                             if barangay and barangay != "All Barangays"
                             else local_children
                         )
-                        return [_apply_dynamic_age(c) for c in _merge_supabase_rows(sb_rows, local_filtered)]
+                        return [_apply_dynamic_age(c) for c in _merge_supabase_rows(sb_rows, local_filtered, deleted_ids=deleted_children)]
                 else:
                     print("Supabase get children status:", resp.status_code, resp.text)
         except Exception as e:
@@ -473,6 +530,7 @@ async def save_child(child: Dict[str, Any]):
 
     # Local cache & fallback (also keeps app-only fields such as growth history and follow-ups)
     db = get_local_db()
+    _unmark_deleted(db, "children", child_id)
     children = db.setdefault("children", [])
     record = _apply_dynamic_age({**child_extras(child), **payload})
     existing = next((i for i, c in enumerate(children) if str(c.get("id")) == child_id), None)
@@ -547,7 +605,17 @@ async def update_child(child_id: str, child: Dict[str, Any]):
                         sb_patch.pop(extra_k, None)
                     resp = await client.patch(url, json=sb_patch, headers=get_supabase_headers())
                 if resp.status_code in [200, 204]:
-                    sb_updated = True
+                    patched_rows = resp.json() if resp.status_code == 200 else []
+                    if resp.status_code == 200 and isinstance(patched_rows, list) and len(patched_rows) == 0:
+                        upsert_headers = {**get_supabase_headers(), "Prefer": "resolution=merge-duplicates,return=representation"}
+                        up_resp = await client.post(
+                            f"{SUPABASE_URL}/rest/v1/children?on_conflict=id",
+                            json=[{"id": child_id, **sb_patch}],
+                            headers=upsert_headers,
+                        )
+                        sb_updated = up_resp.status_code in (200, 201)
+                    else:
+                        sb_updated = True
                 else:
                     print("Supabase update child status:", resp.status_code, resp.text)
         except Exception as e:
@@ -555,6 +623,7 @@ async def update_child(child_id: str, child: Dict[str, Any]):
 
     # Local cache & fallback
     db = get_local_db()
+    _unmark_deleted(db, "children", child_id)
     for item in db.get("children", []):
         if str(item.get("id")) == str(child_id):
             item.update(child_extras(child))
@@ -562,9 +631,10 @@ async def update_child(child_id: str, child: Dict[str, Any]):
             item.update(_apply_dynamic_age(item))
             save_local_db(db)
             return item
-    if sb_updated:
-        return {"success": True, "updated": update_data}
-    raise HTTPException(status_code=404, detail="Child record not found.")
+    new_record = _apply_dynamic_age({"id": child_id, **child_extras(child), **update_data})
+    db.setdefault("children", []).insert(0, new_record)
+    save_local_db(db)
+    return new_record
 
 @app.delete("/api/children/{child_id}")
 async def delete_child(child_id: str):
@@ -579,6 +649,7 @@ async def delete_child(child_id: str):
     db = get_local_db()
     children = db.get("children", [])
     db["children"] = [c for c in children if str(c.get("id")) != str(child_id)]
+    _mark_deleted(db, "children", child_id)
     save_local_db(db)
     return {"success": True, "deleted": child_id}
 
@@ -649,12 +720,27 @@ async def update_report(report_id: str, report: Dict[str, Any]):
     db = get_local_db()
     reports = db.get("monthly_reports", [])
     target = next((r for r in reports if str(r.get("id")) == str(report_id) or str(r.get("report_code")) == str(report_id) or str(r.get("reportId")) == str(report_id)), None)
-    if not target:
-        raise HTTPException(status_code=404, detail="Report not found.")
+    if target is None:
+        target = {"id": report_id, "report_code": report_id}
+        reports.insert(0, target)
     for k in ("status", "notes", "reviewedBy", "reviewedAt"):
         if k in report:
             target[k] = report[k]
     save_local_db(db)
+
+    if is_supabase_configured():
+        try:
+            sb_patch = {k: target[k] for k in ("status", "notes") if k in target}
+            if sb_patch:
+                async with httpx.AsyncClient(timeout=10.0) as client:
+                    await client.patch(
+                        f"{SUPABASE_URL}/rest/v1/monthly_reports?or=(id.eq.{report_id},report_code.eq.{report_id})",
+                        json=sb_patch,
+                        headers=get_supabase_headers(),
+                    )
+        except Exception as e:
+            print("Supabase update report error:", e)
+
     return target
 
 # ------------------------------------------------------------------------------
@@ -691,7 +777,11 @@ async def save_activity_log(entry: Dict[str, Any]):
 @app.get("/api/announcements")
 async def get_announcements():
     db = get_local_db()
-    local_anns = db.get("announcements", [])
+    deleted_anns = _deleted_set(db, "announcements")
+    local_anns = [
+        a for a in db.get("announcements", [])
+        if str(a.get("id") or "").lower() not in deleted_anns
+    ]
     if is_supabase_configured():
         try:
             url = f"{SUPABASE_URL}/rest/v1/announcements?select=*&order=created_at.desc"
@@ -700,7 +790,7 @@ async def get_announcements():
                 if resp.status_code == 200:
                     sb_rows = resp.json()
                     if isinstance(sb_rows, list) and len(sb_rows) > 0:
-                        return _merge_supabase_rows(sb_rows, local_anns)
+                        return _merge_supabase_rows(sb_rows, local_anns, deleted_ids=deleted_anns)
         except Exception as e:
             print("Supabase get announcements error:", e)
 
@@ -770,7 +860,10 @@ async def create_announcement(ann: Dict[str, Any]):
             print("Supabase create announcement error:", e)
 
     db = get_local_db()
-    db.setdefault("announcements", []).insert(0, payload)
+    _unmark_deleted(db, "announcements", payload["id"])
+    anns_list = [a for a in db.setdefault("announcements", []) if str(a.get("id")) != str(payload["id"])]
+    anns_list.insert(0, payload)
+    db["announcements"] = anns_list
     save_local_db(db)
     if sb_row is not None:
         return {**payload, **sb_row}
@@ -804,6 +897,7 @@ async def update_announcement(ann_id: str, ann: Dict[str, Any]):
     else:
         target.update(clean_updates)
 
+    _unmark_deleted(db, "announcements", ann_id)
     save_local_db(db)
 
     if is_supabase_configured():
@@ -836,7 +930,14 @@ async def update_announcement(ann_id: str, ann: Dict[str, Any]):
                 url = f"{SUPABASE_URL}/rest/v1/announcements?id=eq.{ann_id}"
                 async with httpx.AsyncClient(timeout=10.0) as client:
                     resp = await client.patch(url, json=sb_patch, headers=get_supabase_headers())
-                    if resp.status_code not in (200, 204):
+                    if resp.status_code == 200 and isinstance(resp.json(), list) and len(resp.json()) == 0:
+                        upsert_headers = {**get_supabase_headers(), "Prefer": "resolution=merge-duplicates,return=representation"}
+                        await client.post(
+                            f"{SUPABASE_URL}/rest/v1/announcements?on_conflict=id",
+                            json=[{"id": ann_id, "title": target.get("title", ""), **sb_patch}],
+                            headers=upsert_headers,
+                        )
+                    elif resp.status_code not in (200, 204):
                         print("Supabase update announcement status:", resp.status_code, resp.text)
         except Exception as e:
             print("Supabase update announcement error:", e)
@@ -896,20 +997,17 @@ async def relay_announcement(ann_id: str, body: Dict[str, Any]):
 async def delete_announcement(ann_id: str):
     if is_supabase_configured():
         try:
-            url = f"{SUPABASE_URL}/rest/v1/announcements"
-            if ann_id.isdigit():
-                url += f"?id=eq.{ann_id}"
+            url = f"{SUPABASE_URL}/rest/v1/announcements?id=eq.{ann_id}"
             async with httpx.AsyncClient(timeout=10.0) as client:
-                resp = await client.delete(url, headers=get_supabase_headers())
-                if resp.status_code in [200, 204]:
-                    return {"success": True}
+                await client.delete(url, headers=get_supabase_headers())
         except Exception as e:
             print("Supabase delete announcement error:", e)
 
     db = get_local_db()
     db["announcements"] = [a for a in db.get("announcements", []) if str(a.get("id")) != str(ann_id)]
+    _mark_deleted(db, "announcements", ann_id)
     save_local_db(db)
-    return {"success": True}
+    return {"success": True, "deleted": ann_id}
 
 # ------------------------------------------------------------------------------
 # 4. USER ACCOUNTS ENDPOINTS (Req #1, #12)
@@ -960,6 +1058,7 @@ async def save_user(user: Dict[str, Any]):
         local_users[local_idx] = saved
     else:
         local_users.append(saved)
+    _unmark_deleted(db, "users", user_id, saved.get("email"))
     save_local_db(db)
     await _sync_user_to_supabase(saved)
     return public_user(saved)
@@ -971,62 +1070,108 @@ async def update_user(user_id: str, user: Dict[str, Any]):
     actor_id = user.pop("actorUserId", None)
     user.pop("isSuperAdmin", None)  # never allow elevation via API
 
-    existing_user = next((u for u in merged_users if str(u.get("id")) == str(user_id)), None)
+    req_email = (user.get("email") or "").strip().lower()
+    existing_user = next(
+        (
+            u for u in merged_users
+            if str(u.get("id")) == str(user_id)
+            or (req_email and (u.get("email") or "").strip().lower() == req_email)
+        ),
+        None,
+    )
+    target_role = str(user.get("role") or (existing_user or {}).get("role") or "chw").strip().lower()
+
     if existing_user is None:
-        raise HTTPException(status_code=404, detail="User not found.")
+        if target_role == "mho" and not _is_super_admin(merged_users, actor_id):
+            raise HTTPException(status_code=403, detail="Only the Super Admin can manage Administrator accounts.")
+        secure_user(user)
+        updated_user = {**user, "id": user_id}
+        if not updated_user.get("passwordHash"):
+            updated_user.update(hash_password("Temp1234!"))
+    else:
+        if existing_user.get("isSuperAdmin") and user.get("status") == "Inactive":
+            raise HTTPException(status_code=403, detail="The Super Admin account cannot be deactivated.")
+        if (existing_user.get("role") == "mho" or target_role == "mho") and not _is_super_admin(merged_users, actor_id):
+            raise HTTPException(status_code=403, detail="Only the Super Admin can manage Administrator accounts.")
+        secure_user(user)
+        updated_user = {**existing_user, **user, "id": existing_user["id"]}
 
-    if existing_user.get("isSuperAdmin") and user.get("status") == "Inactive":
-        raise HTTPException(status_code=403, detail="The Super Admin account cannot be deactivated.")
-    if (existing_user.get("role") == "mho" or user.get("role") == "mho") and not _is_super_admin(merged_users, actor_id):
-        raise HTTPException(status_code=403, detail="Only the Super Admin can manage Administrator accounts.")
-
-    secure_user(user)
-    updated_user = {**existing_user, **user, "id": existing_user["id"]}
     local_users = db.setdefault("users", [])
-    local_idx = next((i for i, u in enumerate(local_users) if str(u.get("id")) == str(user_id)), None)
+    local_idx = next(
+        (
+            i for i, u in enumerate(local_users)
+            if str(u.get("id")) == str(updated_user["id"])
+            or (req_email and (u.get("email") or "").strip().lower() == req_email)
+        ),
+        None,
+    )
     if local_idx is not None:
         local_users[local_idx] = updated_user
     else:
         local_users.append(updated_user)
+    _unmark_deleted(db, "users", user_id, updated_user.get("id"), updated_user.get("email"))
     save_local_db(db)
     await _sync_user_to_supabase(updated_user)
     return public_user(updated_user)
 
 @app.delete("/api/users/{user_id}")
-async def delete_user(user_id: str, actor_user_id: Optional[str] = None):
+async def delete_user(user_id: str, actor_user_id: Optional[str] = None, email: Optional[str] = None):
     merged_users = await _fetch_merged_users()
-    existing_user = next((u for u in merged_users if str(u.get("id")) == str(user_id)), None)
-    if existing_user is None:
-        raise HTTPException(status_code=404, detail="User not found.")
+    norm_email = (email or "").strip().lower()
+    existing_user = next(
+        (
+            u for u in merged_users
+            if str(u.get("id")) == str(user_id)
+            or (norm_email and (u.get("email") or "").strip().lower() == norm_email)
+        ),
+        None,
+    )
 
-    target_email = (existing_user.get("email") or "").lower()
-    if existing_user.get("isSuperAdmin") or str(existing_user.get("id")) == "usr-admin" or target_email == "mho@nutrilearn.ph":
+    target_email = ((existing_user or {}).get("email") or norm_email).strip().lower()
+    if existing_user is not None:
+        if existing_user.get("isSuperAdmin") or str(existing_user.get("id")) == "usr-admin" or target_email == "mho@nutrilearn.ph":
+            raise HTTPException(status_code=403, detail="The Super Admin account cannot be removed.")
+        if actor_user_id and str(actor_user_id) == str(existing_user.get("id")):
+            raise HTTPException(status_code=403, detail="You cannot remove your own currently signed-in account.")
+        if existing_user.get("role") == "mho" and not _is_super_admin(merged_users, actor_user_id):
+            raise HTTPException(status_code=403, detail="Only the Super Admin can remove Administrator accounts.")
+    elif str(user_id) == "usr-admin" or target_email == "mho@nutrilearn.ph":
         raise HTTPException(status_code=403, detail="The Super Admin account cannot be removed.")
-    if actor_user_id and str(actor_user_id) == str(existing_user.get("id")):
-        raise HTTPException(status_code=403, detail="You cannot remove your own currently signed-in account.")
-    if existing_user.get("role") == "mho" and not _is_super_admin(merged_users, actor_user_id):
-        raise HTTPException(status_code=403, detail="Only the Super Admin can remove Administrator accounts.")
 
     db = get_local_db()
     local_users = db.get("users", [])
-    db["users"] = [u for u in local_users if str(u.get("id")) != str(user_id)]
+    resolved_id = str((existing_user or {}).get("id") or user_id)
+    db["users"] = [
+        u for u in local_users
+        if str(u.get("id")) not in (str(user_id), resolved_id)
+        and not (target_email and (u.get("email") or "").strip().lower() == target_email)
+    ]
+    _mark_deleted(db, "users", user_id, resolved_id, target_email)
     db.setdefault("audit_logs", []).insert(0, {
         "id": f"aud-{secrets.token_hex(4)}",
         "actor": actor_user_id or "Administrator",
         "action": "Removed User Account",
         "category": "User Management",
-        "details": f"Removed {existing_user.get('name')} ({target_email})",
+        "details": f"Removed {(existing_user or {}).get('name') or user_id} ({target_email or user_id})",
         "createdAt": "",
     })
     save_local_db(db)
 
     if is_supabase_configured():
         try:
-            url = f"{SUPABASE_URL}/rest/v1/users?id=eq.{user_id}"
             async with httpx.AsyncClient(timeout=10.0) as client:
-                resp = await client.delete(url, headers=get_supabase_headers())
-                if resp.status_code not in (200, 204):
-                    print("Supabase delete user status:", resp.status_code, resp.text)
+                for del_id in {str(user_id), resolved_id}:
+                    resp = await client.delete(
+                        f"{SUPABASE_URL}/rest/v1/users?id=eq.{del_id}",
+                        headers=get_supabase_headers(),
+                    )
+                    if resp.status_code not in (200, 204):
+                        print("Supabase delete user status:", resp.status_code, resp.text)
+                if target_email:
+                    await client.delete(
+                        f"{SUPABASE_URL}/rest/v1/users?email=eq.{target_email}",
+                        headers=get_supabase_headers(),
+                    )
         except Exception as e:
             print("Supabase delete user error:", e)
 
@@ -1062,7 +1207,8 @@ async def register(payload: Dict[str, Any]):
     db = get_local_db()
     users = db.setdefault("users", [])
     location_val = f"{short_zone}, {barangay_val}"
-    user_id = f"usr-{secrets.token_hex(6)}"
+    user_id = str(payload.get("id") or f"usr-{secrets.token_hex(6)}")
+    _unmark_deleted(db, "users", user_id, email)
     new_user = {
         "id": user_id,
         "name": name,
@@ -1266,10 +1412,69 @@ async def login(payload: Dict[str, Any]):
 # ------------------------------------------------------------------------------
 # 5. MODULES ENDPOINTS (Req #11)
 # ------------------------------------------------------------------------------
+JSON_WRAPPER_PREFIX = "__JSON__:"
+
+def _module_to_supabase_lesson(mod: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "id": str(mod.get("id") or ""),
+        "title": str(mod.get("title") or "Untitled Module"),
+        "description": str(mod.get("description") or ""),
+        "content": JSON_WRAPPER_PREFIX + json.dumps(mod),
+        "status": str(mod.get("status") or "published"),
+    }
+
+def _module_from_supabase_lesson(row: Dict[str, Any]) -> Dict[str, Any]:
+    raw_content = str(row.get("content") or "")
+    if raw_content.startswith(JSON_WRAPPER_PREFIX):
+        try:
+            parsed = json.loads(raw_content[len(JSON_WRAPPER_PREFIX):])
+            if isinstance(parsed, dict):
+                if row.get("status"):
+                    parsed["status"] = row["status"]
+                if row.get("title"):
+                    parsed["title"] = row["title"]
+                return parsed
+        except Exception:
+            pass
+    return {
+        "id": str(row.get("id") or ""),
+        "title": str(row.get("title") or ""),
+        "description": str(row.get("description") or ""),
+        "status": str(row.get("status") or "published").lower(),
+    }
+
+async def _sync_module_to_supabase(mod: Dict[str, Any]) -> None:
+    if not is_supabase_configured():
+        return
+    try:
+        headers = {**get_supabase_headers(), "Prefer": "resolution=merge-duplicates,return=representation"}
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.post(
+                f"{SUPABASE_URL}/rest/v1/lessons?on_conflict=id",
+                json=[_module_to_supabase_lesson(mod)],
+                headers=headers,
+            )
+            if resp.status_code not in (200, 201):
+                print("Supabase sync lesson status:", resp.status_code, resp.text)
+    except Exception as e:
+        print("Supabase sync lesson error:", e)
+
 @app.get("/api/modules")
 async def get_modules():
     db = get_local_db()
-    return db.get("modules", [])
+    local_mods = db.get("modules", [])
+    if is_supabase_configured():
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                resp = await client.get(f"{SUPABASE_URL}/rest/v1/lessons?select=*", headers=get_supabase_headers())
+                if resp.status_code == 200:
+                    sb_rows = resp.json()
+                    if isinstance(sb_rows, list) and len(sb_rows) > 0:
+                        parsed_sb = [_module_from_supabase_lesson(r) for r in sb_rows]
+                        return _merge_supabase_rows(parsed_sb, local_mods)
+        except Exception as e:
+            print("Supabase get lessons error:", e)
+    return local_mods
 
 @app.post("/api/modules")
 async def save_module(mod: Dict[str, Any]):
@@ -1286,6 +1491,7 @@ async def save_module(mod: Dict[str, Any]):
         saved = mod
     db["modules"] = modules
     save_local_db(db)
+    await _sync_module_to_supabase(saved)
     return saved
 
 @app.put("/api/modules/{mod_id}")
@@ -1294,11 +1500,15 @@ async def update_module(mod_id: str, mod: Dict[str, Any]):
     modules = db.get("modules", [])
     existing_idx = next((i for i, m in enumerate(modules) if str(m.get("id")) == str(mod_id)), None)
     if existing_idx is None:
-        raise HTTPException(status_code=404, detail="Module not found.")
-    modules[existing_idx] = {**modules[existing_idx], **mod, "id": modules[existing_idx]["id"]}
+        saved = {**mod, "id": mod_id}
+        modules.append(saved)
+    else:
+        modules[existing_idx] = {**modules[existing_idx], **mod, "id": modules[existing_idx]["id"]}
+        saved = modules[existing_idx]
     db["modules"] = modules
     save_local_db(db)
-    return modules[existing_idx]
+    await _sync_module_to_supabase(saved)
+    return saved
 
 # ------------------------------------------------------------------------------
 # 5b. CORRECTION REQUESTS & AUDIT LOGS (Thesis AD 3.2.3 & Data Req 2.3)
@@ -1345,10 +1555,72 @@ async def create_audit_log(entry: Dict[str, Any]):
 # ------------------------------------------------------------------------------
 # 6. PARENT GROUPS ENDPOINTS (Req #8)
 # ------------------------------------------------------------------------------
+def _group_to_supabase_row(grp: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "id": str(grp.get("id") or ""),
+        "name": str(grp.get("parentName") or grp.get("name") or "Parent"),
+        "barangay": str(grp.get("barangay") or "Barangay Manguring"),
+        "venue": str(grp.get("zone") or "Zone 1"),
+        "assigned_modules": grp.get("assignedModules") or [],
+        "advice_notes": JSON_WRAPPER_PREFIX + json.dumps(grp),
+        "case_status": str(grp.get("caseStatus") or "Active"),
+        "case_closed_date": grp.get("caseClosedDate") or None,
+        "case_close_note": grp.get("caseCloseNote") or None,
+    }
+
+def _group_from_supabase_row(row: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    raw_notes = str(row.get("advice_notes") or "")
+    if raw_notes.startswith(JSON_WRAPPER_PREFIX):
+        try:
+            parsed = json.loads(raw_notes[len(JSON_WRAPPER_PREFIX):])
+            if isinstance(parsed, dict):
+                return parsed
+        except Exception:
+            pass
+    return None
+
+async def _sync_group_to_supabase(grp: Dict[str, Any]) -> None:
+    if not is_supabase_configured():
+        return
+    try:
+        headers = {**get_supabase_headers(), "Prefer": "resolution=merge-duplicates,return=representation"}
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            sb_row = _group_to_supabase_row(grp)
+            resp = await client.post(
+                f"{SUPABASE_URL}/rest/v1/parent_groups?on_conflict=id",
+                json=[sb_row],
+                headers=headers,
+            )
+            if resp.status_code == 400:
+                for extra_k in ("case_status", "case_closed_date", "case_close_note"):
+                    sb_row.pop(extra_k, None)
+                resp = await client.post(
+                    f"{SUPABASE_URL}/rest/v1/parent_groups?on_conflict=id",
+                    json=[sb_row],
+                    headers=headers,
+                )
+            if resp.status_code not in (200, 201):
+                print("Supabase sync group status:", resp.status_code, resp.text)
+    except Exception as e:
+        print("Supabase sync group error:", e)
+
 @app.get("/api/groups")
 async def get_groups():
     db = get_local_db()
-    return db.get("groups", [])
+    local_groups = db.get("groups", [])
+    if is_supabase_configured():
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                resp = await client.get(f"{SUPABASE_URL}/rest/v1/parent_groups?select=*", headers=get_supabase_headers())
+                if resp.status_code == 200:
+                    sb_rows = resp.json()
+                    if isinstance(sb_rows, list) and len(sb_rows) > 0:
+                        parsed_sb = [g for g in (_group_from_supabase_row(r) for r in sb_rows) if g is not None]
+                        if parsed_sb:
+                            return _merge_supabase_rows(parsed_sb, local_groups)
+        except Exception as e:
+            print("Supabase get groups error:", e)
+    return local_groups
 
 @app.post("/api/groups")
 async def save_group(grp: Dict[str, Any]):
@@ -1359,11 +1631,14 @@ async def save_group(grp: Dict[str, Any]):
     existing_idx = next((i for i, g in enumerate(groups) if g.get("id") == grp_id), None)
     if existing_idx is not None:
         groups[existing_idx] = {**groups[existing_idx], **grp}
+        saved = groups[existing_idx]
     else:
         groups.append(grp)
+        saved = grp
     db["groups"] = groups
     save_local_db(db)
-    return grp
+    await _sync_group_to_supabase(saved)
+    return saved
 
 @app.post("/api/families/transfer")
 async def transfer_family(payload: Dict[str, Any]):
@@ -1453,6 +1728,9 @@ async def transfer_family(payload: Dict[str, Any]):
 
     for u in updated_users:
         await _sync_user_to_supabase(u)
+    for g in db.get("groups", []):
+        if _matches_parent(g.get("parentName"), g.get("barangay")):
+            await _sync_group_to_supabase(g)
     if is_supabase_configured() and updated_children:
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
@@ -1460,13 +1738,24 @@ async def transfer_family(payload: Dict[str, Any]):
                     patch_body = (
                         {"barangay": ch["barangay"], "zone": ch["zone"]}
                         if mode == "barangay"
-                        else {"notes": ch.get("notes") or ch.get("caseCloseNote") or ""}
+                        else {
+                            "case_status": "Moved Out",
+                            "case_closed_date": today_iso,
+                            "case_close_note": ch.get("caseCloseNote") or "",
+                            "notes": ch.get("notes") or ch.get("caseCloseNote") or "",
+                        }
                     )
-                    await client.patch(
+                    resp = await client.patch(
                         f"{SUPABASE_URL}/rest/v1/children?id=eq.{ch['id']}",
                         json=patch_body,
                         headers=get_supabase_headers(),
                     )
+                    if resp.status_code == 400 and mode != "barangay":
+                        await client.patch(
+                            f"{SUPABASE_URL}/rest/v1/children?id=eq.{ch['id']}",
+                            json={"notes": ch.get("notes") or ch.get("caseCloseNote") or ""},
+                            headers=get_supabase_headers(),
+                        )
         except Exception as e:
             print("Supabase transfer children error:", e)
 
@@ -1498,9 +1787,11 @@ def _normalize_barangay_row(b: Dict[str, Any]) -> Dict[str, Any]:
 @app.get("/api/barangays")
 async def get_barangays():
     db = get_local_db()
+    deleted_brgys = _deleted_set(db, "barangays")
     local_list = [
         _normalize_barangay_row(b)
         for b in db.get("barangays", [{"id": "brgy-1", "name": "Barangay Manguring", "municipality": "Calabanga, Camarines Sur", "zoneCount": 7, "createdAt": "2026-08-01"}])
+        if str(b.get("id") or "").lower() not in deleted_brgys
     ]
     if is_supabase_configured():
         try:
@@ -1513,6 +1804,8 @@ async def get_barangays():
                         merged = list(local_list)
                         for row in sb_rows:
                             mapped = _normalize_barangay_row(row)
+                            if mapped["id"].lower() in deleted_brgys:
+                                continue
                             idx = next((i for i, x in enumerate(merged) if x["id"] == mapped["id"] or x["name"].lower() == mapped["name"].lower()), None)
                             if idx is not None:
                                 merged[idx] = mapped
@@ -1541,6 +1834,7 @@ async def create_barangay(brgy: Dict[str, Any]):
     }
     barangays.append(new_brgy)
     db["barangays"] = barangays
+    _unmark_deleted(db, "barangays", new_brgy["id"])
     save_local_db(db)
 
     if is_supabase_configured():
@@ -1594,16 +1888,24 @@ async def update_barangay(brgy_id: str, brgy: Dict[str, Any]):
 
     if is_supabase_configured():
         try:
+            brgy_row = {
+                "name": target["name"],
+                "municipality": target["municipality"],
+                "zone_count": target["zoneCount"],
+            }
             async with httpx.AsyncClient(timeout=10.0) as client:
-                await client.patch(
+                resp = await client.patch(
                     f"{SUPABASE_URL}/rest/v1/barangays?id=eq.{brgy_id}",
-                    json={
-                        "name": target["name"],
-                        "municipality": target["municipality"],
-                        "zone_count": target["zoneCount"],
-                    },
+                    json=brgy_row,
                     headers=get_supabase_headers(),
                 )
+                if resp.status_code == 200 and isinstance(resp.json(), list) and len(resp.json()) == 0:
+                    upsert_headers = {**get_supabase_headers(), "Prefer": "resolution=merge-duplicates,return=representation"}
+                    await client.post(
+                        f"{SUPABASE_URL}/rest/v1/barangays?on_conflict=id",
+                        json=[{"id": target["id"], **brgy_row}],
+                        headers=upsert_headers,
+                    )
         except Exception as e:
             print("Supabase update barangay error:", e)
 
@@ -1617,6 +1919,7 @@ async def delete_barangay(brgy_id: str):
     if target and (target["id"] == "brgy-1" or target["name"].lower() == "barangay manguring"):
         raise HTTPException(status_code=403, detail="Primary pilot barangay (Barangay Manguring) cannot be removed.")
     db["barangays"] = [b for b in barangays if str(b.get("id")) != str(brgy_id)]
+    _mark_deleted(db, "barangays", brgy_id)
     save_local_db(db)
 
     if is_supabase_configured():
