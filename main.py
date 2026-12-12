@@ -277,12 +277,63 @@ def _user_from_supabase_row(row: Dict[str, Any]) -> Dict[str, Any]:
         mapped["relationship"] = row["relationship"]
     return mapped
 
+def _default_prototype_user(uid: str) -> Dict[str, Any]:
+    templates = {
+        "usr-admin": {
+            "id": "usr-admin",
+            "name": "Dr. Jose Lim",
+            "email": "mho@nutrilearn.ph",
+            "role": "mho",
+            "displayRole": "Administrator",
+            "location": "Municipal Health Office, Calabanga",
+            "zone": "All Zones",
+            "barangay": "All Barangays",
+            "status": "Active",
+            "lastLogin": "Today",
+            "registeredDate": "2026-08-01",
+            "isSuperAdmin": True,
+            "mustChangePassword": False,
+        },
+        "usr-1": {
+            "id": "usr-1",
+            "name": "Nurse Ana Reyes",
+            "email": "ana.reyes@nutrilearn.ph",
+            "role": "chw",
+            "displayRole": "Health Worker",
+            "location": "Zone 1, Barangay Manguring",
+            "zone": "Zone 1",
+            "barangay": "Barangay Manguring",
+            "status": "Active",
+            "lastLogin": "Today",
+            "registeredDate": "2026-08-10",
+            "mustChangePassword": False,
+        },
+        "usr-2": {
+            "id": "usr-2",
+            "name": "Maria Santos",
+            "email": "maria.santos@nutrilearn.ph",
+            "role": "parent",
+            "displayRole": "Parent/Guardian",
+            "relationship": "Mother",
+            "location": "Zone 1, Barangay Manguring",
+            "zone": "Zone 1",
+            "barangay": "Barangay Manguring",
+            "status": "Active",
+            "lastLogin": "Today",
+            "registeredDate": "2026-08-12",
+            "mustChangePassword": False,
+        },
+    }
+    rec = dict(templates[uid])
+    rec.update(hash_password("Password123!"))
+    return rec
+
 async def _fetch_merged_users() -> List[Dict[str, Any]]:
     db = get_local_db()
     deleted_markers = _deleted_set(db, "users")
+    all_local = [dict(u) for u in db.get("users", [])]
     local_users = [
-        dict(u)
-        for u in db.get("users", [])
+        u for u in all_local
         if str(u.get("id") or "").lower() not in deleted_markers
         and str(u.get("email") or "").strip().lower() not in deleted_markers
     ]
@@ -301,12 +352,35 @@ async def _fetch_merged_users() -> List[Dict[str, Any]]:
         print("Supabase get users error:", e)
         return local_users
 
-    if not isinstance(sb_rows, list) or len(sb_rows) == 0:
+    if not isinstance(sb_rows, list):
+        return local_users
+
+    def _find_local_proto(uid: str) -> Dict[str, Any]:
+        for src in (all_local,):
+            found = next((u for u in src if str(u.get("id") or "") == uid), None)
+            if found:
+                rec = dict(found)
+                if not rec.get("passwordHash"):
+                    rec.update(hash_password("Password123!"))
+                if uid == "usr-admin":
+                    rec["isSuperAdmin"] = True
+                return rec
+        return _default_prototype_user(uid)
+
+    if len(sb_rows) == 0:
+        for proto_id in ("usr-admin", "usr-1", "usr-2"):
+            proto = _find_local_proto(proto_id)
+            p_email = (proto.get("email") or "").strip().lower()
+            if proto_id == "usr-admin" or (
+                proto_id.lower() not in deleted_markers and p_email not in deleted_markers
+            ):
+                await _sync_user_to_supabase(proto)
         return local_users
 
     # Supabase returned rows (service key active): treat Supabase as authoritative,
     # enriching each row with matching local metadata (e.g., lastLogin/passwordIterations).
     merged: List[Dict[str, Any]] = []
+    to_sync: List[Dict[str, Any]] = []
     for sb_row in sb_rows:
         mapped = _user_from_supabase_row(sb_row)
         uid = str(mapped.get("id") or "")
@@ -332,9 +406,44 @@ async def _fetch_merged_users() -> List[Dict[str, Any]]:
                 or combined.get("id") == "usr-admin"
                 or (combined.get("email") or "").lower() == "mho@nutrilearn.ph"
             )
+            if uid in ("usr-admin", "usr-1", "usr-2") and not mapped.get("passwordHash") and combined.get("passwordHash"):
+                to_sync.append(combined)
             merged.append(combined)
         else:
+            if uid in ("usr-admin", "usr-1", "usr-2") and not mapped.get("passwordHash"):
+                mapped.update(hash_password("Password123!"))
+                to_sync.append(mapped)
             merged.append(mapped)
+
+    def _has_user(target_id: str, target_email: str) -> bool:
+        return any(
+            str(u.get("id") or "") == target_id or (u.get("email") or "").strip().lower() == target_email
+            for u in merged
+        )
+
+    admin_missing = not _has_user("usr-admin", "mho@nutrilearn.ph")
+    bhw_missing = not _has_user("usr-1", "ana.reyes@nutrilearn.ph")
+    parent_missing = not _has_user("usr-2", "maria.santos@nutrilearn.ph")
+
+    if admin_missing:
+        admin_user = _find_local_proto("usr-admin")
+        merged.append(admin_user)
+        to_sync.append(admin_user)
+
+    # One-time seed of BHW & Parent prototype accounts if Supabase never had them yet
+    if admin_missing or (bhw_missing and parent_missing):
+        for proto_id, proto_email in (("usr-1", "ana.reyes@nutrilearn.ph"), ("usr-2", "maria.santos@nutrilearn.ph")):
+            if (
+                not _has_user(proto_id, proto_email)
+                and proto_id.lower() not in deleted_markers
+                and proto_email not in deleted_markers
+            ):
+                proto_user = _find_local_proto(proto_id)
+                merged.append(proto_user)
+                to_sync.append(proto_user)
+
+    for sync_u in to_sync:
+        await _sync_user_to_supabase(sync_u)
 
     for u in merged:
         if u.get("id") == "usr-admin" or (u.get("email") or "").lower() == "mho@nutrilearn.ph":
