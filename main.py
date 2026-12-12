@@ -3,7 +3,7 @@ import json
 import hashlib
 import hmac
 import secrets
-from datetime import date
+from datetime import date, datetime, timezone
 from typing import Optional, List, Dict, Any
 from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -490,6 +490,8 @@ async def health_check():
 # ------------------------------------------------------------------------------
 # 1. CHILDREN ENDPOINTS
 # ------------------------------------------------------------------------------
+JSON_WRAPPER_PREFIX = "__JSON__:"
+
 def _merge_supabase_rows(
     sb_rows: List[Dict[str, Any]],
     local_rows: List[Dict[str, Any]],
@@ -910,12 +912,102 @@ async def update_report(report_id: str, report: Dict[str, Any]):
 # Parents' self-reported feeding actions, synced from the phone (also when the
 # phone was offline and reconnects) so Health Workers can review them.
 # ------------------------------------------------------------------------------
+def _activity_to_supabase(entry: Dict[str, Any]) -> Dict[str, Any]:
+    payload: Dict[str, Any] = {
+        "id": str(entry.get("id") or ""),
+        "child_id": str(entry.get("childId") or "").strip() or None,
+        "child_name": str(entry.get("childName") or ""),
+        "parent_name": str(entry.get("parentName") or ""),
+        "barangay": str(entry.get("barangay") or ""),
+        "action_title": str(entry.get("activityTitle") or ""),
+        "time_submitted": str(entry.get("completedAt") or ""),
+        "ingredients_used": str(entry.get("ingredientsUsed") or ""),
+        "child_acceptance": str(entry.get("childAcceptance") or ""),
+        "parent_notes": JSON_WRAPPER_PREFIX + json.dumps(entry),
+        "evaluation_status": str(entry.get("status") or "Pending Review"),
+        "bhw_feedback": str(entry.get("bhwFeedback") or ""),
+        "evaluated_by": str(entry.get("evaluatedBy") or ""),
+    }
+    raw_date = str(entry.get("completionDate") or "").strip()
+    if raw_date:
+        try:
+            date.fromisoformat(raw_date[:10])
+            payload["date_submitted"] = raw_date[:10]
+        except ValueError:
+            pass
+    return payload
+
+def _activity_from_supabase(row: Dict[str, Any]) -> Dict[str, Any]:
+    raw_notes = str(row.get("parent_notes") or "")
+    if raw_notes.startswith(JSON_WRAPPER_PREFIX):
+        try:
+            parsed = json.loads(raw_notes[len(JSON_WRAPPER_PREFIX):])
+            if isinstance(parsed, dict):
+                if row.get("evaluation_status"):
+                    parsed["status"] = row["evaluation_status"]
+                if row.get("bhw_feedback"):
+                    parsed["bhwFeedback"] = row["bhw_feedback"]
+                if row.get("evaluated_by"):
+                    parsed["evaluatedBy"] = row["evaluated_by"]
+                return parsed
+        except Exception:
+            pass
+    return {
+        "id": str(row.get("id") or ""),
+        "activityId": str(row.get("action_category") or ""),
+        "activityTitle": str(row.get("action_title") or ""),
+        "parentUserId": "",
+        "parentName": str(row.get("parent_name") or ""),
+        "childId": str(row.get("child_id") or "") or None,
+        "childName": str(row.get("child_name") or "") or None,
+        "barangay": str(row.get("barangay") or ""),
+        "completedAt": str(row.get("time_submitted") or ""),
+        "completionDate": str(row.get("date_submitted") or ""),
+        "ingredientsUsed": str(row.get("ingredients_used") or ""),
+        "childAcceptance": str(row.get("child_acceptance") or ""),
+        "notes": raw_notes,
+        "status": str(row.get("evaluation_status") or "Pending Review"),
+        "bhwFeedback": str(row.get("bhw_feedback") or ""),
+        "evaluatedBy": str(row.get("evaluated_by") or ""),
+    }
+
+async def _sync_activity_to_supabase(entry: Dict[str, Any]) -> None:
+    if not is_supabase_configured():
+        return
+    try:
+        headers = {**get_supabase_headers(), "Prefer": "resolution=merge-duplicates,return=representation"}
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.post(
+                f"{SUPABASE_URL}/rest/v1/try_home_submissions?on_conflict=id",
+                json=[_activity_to_supabase(entry)],
+                headers=headers,
+            )
+            if resp.status_code not in (200, 201):
+                print("Supabase sync activity status:", resp.status_code, resp.text)
+    except Exception as e:
+        print("Supabase sync activity error:", e)
+
 @app.get("/api/activity-logs")
 async def get_activity_logs(barangay: Optional[str] = None):
-    logs = get_local_db().get("activity_logs", [])
+    local_logs = get_local_db().get("activity_logs", [])
+    merged_logs = local_logs
+    if is_supabase_configured():
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                resp = await client.get(
+                    f"{SUPABASE_URL}/rest/v1/try_home_submissions?select=*&order=created_at.desc",
+                    headers=get_supabase_headers(),
+                )
+                if resp.status_code == 200:
+                    sb_rows = resp.json()
+                    if isinstance(sb_rows, list) and len(sb_rows) > 0:
+                        parsed_sb = [_activity_from_supabase(r) for r in sb_rows]
+                        merged_logs = _merge_supabase_rows(parsed_sb, local_logs)
+        except Exception as e:
+            print("Supabase get activity logs error:", e)
     if barangay:
-        logs = [l for l in logs if l.get("barangay") == barangay]
-    return logs
+        merged_logs = [l for l in merged_logs if l.get("barangay") == barangay]
+    return merged_logs
 
 @app.post("/api/activity-logs")
 async def save_activity_log(entry: Dict[str, Any]):
@@ -931,6 +1023,7 @@ async def save_activity_log(entry: Dict[str, Any]):
         logs[idx] = {**logs[idx], **entry}   # e.g. BHW evaluation added later
         saved = logs[idx]
     save_local_db(db)
+    await _sync_activity_to_supabase(saved)
     return saved
 
 # ------------------------------------------------------------------------------
@@ -1652,8 +1745,6 @@ async def login(payload: Dict[str, Any]):
 # ------------------------------------------------------------------------------
 # 5. MODULES ENDPOINTS (Req #11)
 # ------------------------------------------------------------------------------
-JSON_WRAPPER_PREFIX = "__JSON__:"
-
 def _module_to_supabase_lesson(mod: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "id": str(mod.get("id") or ""),
@@ -1753,9 +1844,130 @@ async def update_module(mod_id: str, mod: Dict[str, Any]):
 # ------------------------------------------------------------------------------
 # 5b. CORRECTION REQUESTS & AUDIT LOGS (Thesis AD 3.2.3 & Data Req 2.3)
 # ------------------------------------------------------------------------------
+def _correction_to_supabase(item: Dict[str, Any], include_child_fk: bool = True) -> Dict[str, Any]:
+    child_id = str(item.get("childId") or "").strip() or None
+    payload: Dict[str, Any] = {
+        "id": str(item.get("id") or ""),
+        "child_id": child_id if include_child_fk else None,
+        "assigned_to": str(item.get("assignedTo") or ""),
+        "message": JSON_WRAPPER_PREFIX + json.dumps(item),
+        "status": str(item.get("status") or "Open"),
+    }
+    if payload["status"] == "Resolved":
+        payload["resolved_at"] = datetime.now(timezone.utc).isoformat()
+    else:
+        payload["resolved_at"] = None
+    return payload
+
+def _correction_from_supabase(row: Dict[str, Any]) -> Dict[str, Any]:
+    raw_msg = str(row.get("message") or "")
+    if raw_msg.startswith(JSON_WRAPPER_PREFIX):
+        try:
+            parsed = json.loads(raw_msg[len(JSON_WRAPPER_PREFIX):])
+            if isinstance(parsed, dict):
+                if row.get("status"):
+                    parsed["status"] = row["status"]
+                if row.get("id"):
+                    parsed["id"] = str(row["id"])
+                return parsed
+        except Exception:
+            pass
+    return {
+        "id": str(row.get("id") or ""),
+        "childId": str(row.get("child_id") or ""),
+        "childName": "",
+        "barangay": "",
+        "assignedTo": str(row.get("assigned_to") or ""),
+        "message": raw_msg,
+        "requestedBy": "",
+        "requestedAt": str(row.get("requested_at") or ""),
+        "status": str(row.get("status") or "Open"),
+    }
+
+async def _sync_correction_to_supabase(item: Dict[str, Any]) -> None:
+    if not is_supabase_configured():
+        return
+    try:
+        headers = {**get_supabase_headers(), "Prefer": "resolution=merge-duplicates,return=representation"}
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.post(
+                f"{SUPABASE_URL}/rest/v1/correction_requests?on_conflict=id",
+                json=[_correction_to_supabase(item, include_child_fk=True)],
+                headers=headers,
+            )
+            if resp.status_code in (400, 409) and str(item.get("childId") or "").strip():
+                resp = await client.post(
+                    f"{SUPABASE_URL}/rest/v1/correction_requests?on_conflict=id",
+                    json=[_correction_to_supabase(item, include_child_fk=False)],
+                    headers=headers,
+                )
+            if resp.status_code not in (200, 201):
+                print("Supabase sync correction status:", resp.status_code, resp.text)
+    except Exception as e:
+        print("Supabase sync correction error:", e)
+
+def _audit_to_supabase(item: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "id": str(item.get("id") or ""),
+        "action": str(item.get("action") or "System Action"),
+        "category": str(item.get("category") or "System"),
+        "details": JSON_WRAPPER_PREFIX + json.dumps(item),
+    }
+
+def _audit_from_supabase(row: Dict[str, Any]) -> Dict[str, Any]:
+    raw_details = str(row.get("details") or "")
+    if raw_details.startswith(JSON_WRAPPER_PREFIX):
+        try:
+            parsed = json.loads(raw_details[len(JSON_WRAPPER_PREFIX):])
+            if isinstance(parsed, dict):
+                if row.get("id"):
+                    parsed["id"] = str(row["id"])
+                return parsed
+        except Exception:
+            pass
+    return {
+        "id": str(row.get("id") or ""),
+        "actor": "",
+        "action": str(row.get("action") or ""),
+        "category": str(row.get("category") or ""),
+        "details": raw_details,
+        "createdAt": str(row.get("created_at") or ""),
+    }
+
+async def _sync_audit_to_supabase(item: Dict[str, Any]) -> None:
+    if not is_supabase_configured():
+        return
+    try:
+        headers = {**get_supabase_headers(), "Prefer": "resolution=merge-duplicates,return=representation"}
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.post(
+                f"{SUPABASE_URL}/rest/v1/audit_logs?on_conflict=id",
+                json=[_audit_to_supabase(item)],
+                headers=headers,
+            )
+            if resp.status_code not in (200, 201):
+                print("Supabase sync audit status:", resp.status_code, resp.text)
+    except Exception as e:
+        print("Supabase sync audit error:", e)
+
 @app.get("/api/correction-requests")
 async def get_correction_requests():
-    return get_local_db().get("correction_requests", [])
+    local_items = get_local_db().get("correction_requests", [])
+    if is_supabase_configured():
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                resp = await client.get(
+                    f"{SUPABASE_URL}/rest/v1/correction_requests?select=*&order=requested_at.desc",
+                    headers=get_supabase_headers(),
+                )
+                if resp.status_code == 200:
+                    sb_rows = resp.json()
+                    if isinstance(sb_rows, list) and len(sb_rows) > 0:
+                        parsed_sb = [_correction_from_supabase(r) for r in sb_rows]
+                        return _merge_supabase_rows(parsed_sb, local_items)
+        except Exception as e:
+            print("Supabase get correction requests error:", e)
+    return local_items
 
 @app.post("/api/correction-requests")
 async def create_correction_request(req: Dict[str, Any]):
@@ -1763,33 +1975,77 @@ async def create_correction_request(req: Dict[str, Any]):
     items = db.setdefault("correction_requests", [])
     req_id = req.get("id") or f"cr-{secrets.token_hex(4)}"
     item = {**req, "id": req_id, "status": req.get("status") or "Open"}
-    items.insert(0, item)
+    idx = next((i for i, x in enumerate(items) if str(x.get("id")) == str(req_id)), None)
+    if idx is None:
+        items.insert(0, item)
+        saved = item
+    else:
+        items[idx] = {**items[idx], **item}
+        saved = items[idx]
     save_local_db(db)
-    return item
+    await _sync_correction_to_supabase(saved)
+    return saved
 
 @app.put("/api/correction-requests/{req_id}")
 async def update_correction_request(req_id: str, req: Dict[str, Any]):
     db = get_local_db()
-    items = db.get("correction_requests", [])
+    items = db.setdefault("correction_requests", [])
     idx = next((i for i, x in enumerate(items) if str(x.get("id")) == str(req_id)), None)
+    if idx is None and is_supabase_configured():
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                resp = await client.get(
+                    f"{SUPABASE_URL}/rest/v1/correction_requests?id=eq.{req_id}&select=*",
+                    headers=get_supabase_headers(),
+                )
+                if resp.status_code == 200:
+                    sb_rows = resp.json()
+                    if isinstance(sb_rows, list) and len(sb_rows) > 0:
+                        existing = _correction_from_supabase(sb_rows[0])
+                        items.insert(0, existing)
+                        idx = 0
+        except Exception as e:
+            print("Supabase lookup correction request error:", e)
     if idx is None:
         raise HTTPException(status_code=404, detail="Correction request not found.")
     items[idx] = {**items[idx], **req, "id": items[idx]["id"]}
+    saved = items[idx]
     save_local_db(db)
-    return items[idx]
+    await _sync_correction_to_supabase(saved)
+    return saved
 
 @app.get("/api/audit-logs")
 async def get_audit_logs():
-    return get_local_db().get("audit_logs", [])
+    local_logs = get_local_db().get("audit_logs", [])
+    if is_supabase_configured():
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                resp = await client.get(
+                    f"{SUPABASE_URL}/rest/v1/audit_logs?select=*&order=created_at.desc&limit=300",
+                    headers=get_supabase_headers(),
+                )
+                if resp.status_code == 200:
+                    sb_rows = resp.json()
+                    if isinstance(sb_rows, list) and len(sb_rows) > 0:
+                        parsed_sb = [_audit_from_supabase(r) for r in sb_rows]
+                        return _merge_supabase_rows(parsed_sb, local_logs)[:300]
+        except Exception as e:
+            print("Supabase get audit logs error:", e)
+    return local_logs
 
 @app.post("/api/audit-logs")
 async def create_audit_log(entry: Dict[str, Any]):
     db = get_local_db()
     logs = db.setdefault("audit_logs", [])
     item = {**entry, "id": entry.get("id") or f"aud-{secrets.token_hex(4)}"}
-    logs.insert(0, item)
+    idx = next((i for i, x in enumerate(logs) if str(x.get("id")) == str(item["id"])), None)
+    if idx is None:
+        logs.insert(0, item)
+    else:
+        logs[idx] = {**logs[idx], **item}
     db["audit_logs"] = logs[:300]
     save_local_db(db)
+    await _sync_audit_to_supabase(item)
     return item
 
 # ------------------------------------------------------------------------------
@@ -1897,7 +2153,7 @@ async def save_group(grp: Dict[str, Any]):
 
 @app.post("/api/families/transfer")
 async def transfer_family(payload: Dict[str, Any]):
-    from datetime import date
+    from datetime import date, datetime, timezone
 
     parent_name = str(payload.get("parentName") or "").strip()
     parent_user_id = str(payload.get("parentUserId") or "").strip()

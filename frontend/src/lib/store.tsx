@@ -436,6 +436,187 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
 
+    let isDisposed = false;
+    let syncInFlight = false;
+    let lastSyncAt = 0;
+
+    const syncFromServer = async (force = false) => {
+      if (isDisposed || typeof navigator !== 'undefined' && !navigator.onLine) return;
+      if (syncInFlight) return;
+      if (!force && Date.now() - lastSyncAt < 8000) return;
+
+      syncInFlight = true;
+      try {
+        const healthy = await nutriApi.checkHealth();
+        if (!healthy || isDisposed) return;
+        lastSyncAt = Date.now();
+
+        const [srvUsers, srvChildren, srvAnns, srvReports, srvCorrections, srvAudit, srvModules, srvActivityLogs, srvBarangays, srvGroups] =
+          await Promise.all([
+            nutriApi.getJson<User[]>('/users'),
+            nutriApi.getJson<Record<string, unknown>[]>('/children'),
+            nutriApi.getJson<Announcement[]>('/announcements'),
+            nutriApi.getJson<MonthlyReport[]>('/reports'),
+            nutriApi.getJson<CorrectionRequest[]>('/correction-requests'),
+            nutriApi.getJson<AuditLog[]>('/audit-logs'),
+            nutriApi.getJson<NutritionModule[]>('/modules'),
+            nutriApi.getJson<ActivityLog[]>('/activity-logs'),
+            nutriApi.getJson<Barangay[]>('/barangays'),
+            nutriApi.getJson<ParentGroupFamily[]>('/groups'),
+          ]);
+        if (isDisposed) return;
+
+        const pendingQueue = nutriApi.getQueue();
+        const hasPending = (prefix: string) => pendingQueue.some((q) => q.path.startsWith(prefix));
+
+        let authoritativeUsersSnapshot: User[] | null = null;
+        if (Array.isArray(srvUsers) && srvUsers.length > 0 && !pendingQueue.some((q) => q.method === 'PUT' && q.path.startsWith('/users')) && !pendingQueue.some((q) => q.method === 'DELETE' && q.path.startsWith('/users'))) {
+          const pendingUserMarkers = new Set(
+            pendingQueue
+              .filter((q) => q.method === 'POST' && (q.path.startsWith('/users') || q.path.startsWith('/auth/register')))
+              .flatMap((q) => {
+                const b = (q.body || {}) as Record<string, unknown>;
+                return [String(b.id || ''), String(b.email || '').toLowerCase()].filter(Boolean);
+              })
+          );
+          const sanitizedSrvUsers = sanitizeUsersList(
+            srvUsers.map((srvU) => {
+              const srvEmail = (srvU.email || '').toLowerCase();
+              return {
+                ...srvU,
+                email: srvEmail || srvU.email,
+                isSuperAdmin: Boolean(
+                  srvU.isSuperAdmin ||
+                    srvU.id === 'usr-admin' ||
+                    srvEmail === 'mho@nutrilearn.ph'
+                ),
+              };
+            })
+          );
+          authoritativeUsersSnapshot = sanitizedSrvUsers;
+          setUsers((prev) => {
+            const merged = sanitizedSrvUsers.map((srvU) => {
+              const srvEmail = (srvU.email || '').toLowerCase();
+              const localMatch = prev.find(
+                (lu) => lu.id === srvU.id || (srvEmail && lu.email.toLowerCase() === srvEmail)
+              );
+              const combined: User = {
+                ...(localMatch || {}),
+                ...srvU,
+                isSuperAdmin: Boolean(
+                  srvU.isSuperAdmin ||
+                    localMatch?.isSuperAdmin ||
+                    srvU.id === 'usr-admin' ||
+                    srvEmail === 'mho@nutrilearn.ph'
+                ),
+              };
+              if (localMatch?.passwordHash && !combined.passwordHash) {
+                combined.passwordHash = localMatch.passwordHash;
+                combined.passwordSalt = localMatch.passwordSalt;
+                combined.passwordAlgo = localMatch.passwordAlgo;
+                combined.passwordIterations = localMatch.passwordIterations;
+              }
+              return combined;
+            });
+            // Only preserve local-only users that are still queued for offline upload
+            for (const lu of prev) {
+              const luEmail = (lu.email || '').toLowerCase();
+              const existsOnServer = merged.some(
+                (mu) => mu.id === lu.id || (luEmail && mu.email.toLowerCase() === luEmail)
+              );
+              if (!existsOnServer && (pendingUserMarkers.has(lu.id) || (luEmail && pendingUserMarkers.has(luEmail)))) {
+                merged.push(lu);
+              }
+            }
+            const sanitizedMerged = sanitizeUsersList(merged);
+            writeStorage(STORAGE_KEYS.users, sanitizedMerged);
+            return sanitizedMerged;
+          });
+
+          const activeSess = readStorage<User | null>(STORAGE_KEYS.session, null);
+          if (activeSess) {
+            const sessEmail = (activeSess.email || '').toLowerCase();
+            const matchedServerUser = sanitizedSrvUsers.find(
+              (su) => su.id === activeSess.id || (sessEmail && su.email.toLowerCase() === sessEmail)
+            );
+            if (matchedServerUser) {
+              if (matchedServerUser.status !== 'Active') {
+                setCurrentUser(null);
+                writeStorage(STORAGE_KEYS.session, null);
+              } else {
+                const refreshedSession: User = { ...activeSess, ...matchedServerUser };
+                delete refreshedSession.passwordHash;
+                delete refreshedSession.passwordSalt;
+                setCurrentUser(refreshedSession);
+                writeStorage(STORAGE_KEYS.session, refreshedSession);
+              }
+            } else if (!pendingUserMarkers.has(activeSess.id) && !(sessEmail && pendingUserMarkers.has(sessEmail))) {
+              setCurrentUser(null);
+              writeStorage(STORAGE_KEYS.session, null);
+            }
+          }
+        }
+        let latestChildrenSnapshot: Child[] | null = null;
+        const activeUsersRef = authoritativeUsersSnapshot || sanitizeUsersList(readStorage<User[]>(STORAGE_KEYS.users, SEED_USERS));
+        if (Array.isArray(srvChildren) && !hasPending('/children') && !hasPending('/families/transfer')) {
+          const normalized = filterConnectedChildren(
+            sanitizeChildrenList(srvChildren.map(normalizeServerChild)),
+            activeUsersRef
+          );
+          latestChildrenSnapshot = normalized;
+          setChildrenList(normalized);
+          writeStorage(STORAGE_KEYS.children, normalized);
+        }
+        if (Array.isArray(srvAnns) && (srvAnns.length > 0 || !hasPending('/announcements')) && !hasPending('/announcements')) {
+          const cleanedAnns = sanitizeAnnouncementsList(srvAnns);
+          setAnnouncements(cleanedAnns);
+          writeStorage(STORAGE_KEYS.announcements, cleanedAnns);
+        }
+        if (Array.isArray(srvReports) && srvReports.length > 0 && !hasPending('/reports')) {
+          setReports(srvReports);
+          writeStorage(STORAGE_KEYS.reports, srvReports);
+        }
+        if (Array.isArray(srvCorrections) && !hasPending('/correction-requests')) {
+          setCorrectionRequests(srvCorrections);
+          writeStorage(STORAGE_KEYS.corrections, srvCorrections);
+        }
+        if (Array.isArray(srvAudit) && !hasPending('/audit-logs')) {
+          setAuditLogs(srvAudit);
+          writeStorage(STORAGE_KEYS.auditLogs, srvAudit);
+        }
+        if (Array.isArray(srvModules) && srvModules.length > 0 && !hasPending('/modules')) {
+          const cleanedMods = sanitizeModulesList(srvModules);
+          setModules(cleanedMods);
+          writeStorage(STORAGE_KEYS.modules, cleanedMods);
+        }
+        if (Array.isArray(srvActivityLogs) && srvActivityLogs.length > 0 && !hasPending('/activity-logs')) {
+          setActivityLogs(srvActivityLogs);
+          writeStorage(STORAGE_KEYS.activityLogs, srvActivityLogs);
+        }
+        if (Array.isArray(srvBarangays) && srvBarangays.length > 0 && !hasPending('/barangays')) {
+          const normalizedBrgys = srvBarangays.map((b) => ({
+            ...b,
+            name: normalizeBarangayName(b.name),
+            municipality: b.municipality || 'Calabanga, Camarines Sur',
+            zoneCount: b.zoneCount || 7,
+          }));
+          setBarangays(normalizedBrgys);
+          writeStorage(STORAGE_KEYS.barangays, normalizedBrgys);
+        }
+        if (Array.isArray(srvGroups) && srvGroups.length > 0 && !hasPending('/groups') && !hasPending('/families/transfer')) {
+          const refChildren = latestChildrenSnapshot || sanitizeChildrenList(readStorage<Child[]>(STORAGE_KEYS.children, SEED_CHILDREN));
+          const sanitizedGroups = withDynamicGroupAges(
+            filterConnectedGroups(sanitizeParentGroupsList(srvGroups), activeUsersRef),
+            refChildren
+          );
+          setParentGroups(sanitizedGroups);
+          writeStorage(STORAGE_KEYS.groups, sanitizedGroups);
+        }
+      } finally {
+        syncInFlight = false;
+      }
+    };
+
     const onOnline = async () => {
       setIsOnline(true);
       const flushed = await nutriApi.flushQueue();
@@ -443,185 +624,45 @@ export function NutriProvider({ children }: { children: React.ReactNode }) {
         showToast(`Synced ${flushed} offline record(s) to server.`, 'success');
       }
       setPendingSync(nutriApi.pendingCount());
+      void syncFromServer(true);
     };
     const onOffline = () => {
       setIsOnline(false);
       setPendingSync(nutriApi.pendingCount());
     };
+    const onFocus = () => {
+      if (navigator.onLine) void syncFromServer(false);
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine) {
+        void syncFromServer(false);
+      }
+    };
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     const unsub = nutriApi.subscribe(() => {
       setPendingSync(nutriApi.pendingCount());
     });
 
-    // Background hydrate from FastAPI if online
-    (async () => {
-      const healthy = await nutriApi.checkHealth();
-      if (!healthy) return;
-      const [srvUsers, srvChildren, srvAnns, srvReports, srvCorrections, srvAudit, srvModules, srvActivityLogs, srvBarangays, srvGroups] =
-        await Promise.all([
-          nutriApi.getJson<User[]>('/users'),
-          nutriApi.getJson<Record<string, unknown>[]>('/children'),
-          nutriApi.getJson<Announcement[]>('/announcements'),
-          nutriApi.getJson<MonthlyReport[]>('/reports'),
-          nutriApi.getJson<CorrectionRequest[]>('/correction-requests'),
-          nutriApi.getJson<AuditLog[]>('/audit-logs'),
-          nutriApi.getJson<NutritionModule[]>('/modules'),
-          nutriApi.getJson<ActivityLog[]>('/activity-logs'),
-          nutriApi.getJson<Barangay[]>('/barangays'),
-          nutriApi.getJson<ParentGroupFamily[]>('/groups'),
-        ]);
-      const pendingQueue = nutriApi.getQueue();
-      let authoritativeUsersSnapshot: User[] | null = null;
-      if (Array.isArray(srvUsers) && srvUsers.length > 0) {
-        const pendingUserMarkers = new Set(
-          pendingQueue
-            .filter((q) => q.method === 'POST' && (q.path.startsWith('/users') || q.path.startsWith('/auth/register')))
-            .flatMap((q) => {
-              const b = (q.body || {}) as Record<string, unknown>;
-              return [String(b.id || ''), String(b.email || '').toLowerCase()].filter(Boolean);
-            })
-        );
-        const sanitizedSrvUsers = sanitizeUsersList(
-          srvUsers.map((srvU) => {
-            const srvEmail = (srvU.email || '').toLowerCase();
-            return {
-              ...srvU,
-              email: srvEmail || srvU.email,
-              isSuperAdmin: Boolean(
-                srvU.isSuperAdmin ||
-                  srvU.id === 'usr-admin' ||
-                  srvEmail === 'mho@nutrilearn.ph'
-              ),
-            };
-          })
-        );
-        authoritativeUsersSnapshot = sanitizedSrvUsers;
-        setUsers((prev) => {
-          const merged = sanitizedSrvUsers.map((srvU) => {
-            const srvEmail = (srvU.email || '').toLowerCase();
-            const localMatch = prev.find(
-              (lu) => lu.id === srvU.id || (srvEmail && lu.email.toLowerCase() === srvEmail)
-            );
-            const combined: User = {
-              ...(localMatch || {}),
-              ...srvU,
-              isSuperAdmin: Boolean(
-                srvU.isSuperAdmin ||
-                  localMatch?.isSuperAdmin ||
-                  srvU.id === 'usr-admin' ||
-                  srvEmail === 'mho@nutrilearn.ph'
-              ),
-            };
-            if (localMatch?.passwordHash && !combined.passwordHash) {
-              combined.passwordHash = localMatch.passwordHash;
-              combined.passwordSalt = localMatch.passwordSalt;
-              combined.passwordAlgo = localMatch.passwordAlgo;
-              combined.passwordIterations = localMatch.passwordIterations;
-            }
-            return combined;
-          });
-          // Only preserve local-only users that are still queued for offline upload
-          for (const lu of prev) {
-            const luEmail = (lu.email || '').toLowerCase();
-            const existsOnServer = merged.some(
-              (mu) => mu.id === lu.id || (luEmail && mu.email.toLowerCase() === luEmail)
-            );
-            if (!existsOnServer && (pendingUserMarkers.has(lu.id) || (luEmail && pendingUserMarkers.has(luEmail)))) {
-              merged.push(lu);
-            }
-          }
-          const sanitizedMerged = sanitizeUsersList(merged);
-          writeStorage(STORAGE_KEYS.users, sanitizedMerged);
-          return sanitizedMerged;
-        });
-
-        const activeSess = readStorage<User | null>(STORAGE_KEYS.session, null);
-        if (activeSess) {
-          const sessEmail = (activeSess.email || '').toLowerCase();
-          const matchedServerUser = sanitizedSrvUsers.find(
-            (su) => su.id === activeSess.id || (sessEmail && su.email.toLowerCase() === sessEmail)
-          );
-          if (matchedServerUser) {
-            if (matchedServerUser.status !== 'Active') {
-              setCurrentUser(null);
-              writeStorage(STORAGE_KEYS.session, null);
-            } else {
-              const refreshedSession: User = { ...activeSess, ...matchedServerUser };
-              delete refreshedSession.passwordHash;
-              delete refreshedSession.passwordSalt;
-              setCurrentUser(refreshedSession);
-              writeStorage(STORAGE_KEYS.session, refreshedSession);
-            }
-          } else if (!pendingUserMarkers.has(activeSess.id) && !(sessEmail && pendingUserMarkers.has(sessEmail))) {
-            setCurrentUser(null);
-            writeStorage(STORAGE_KEYS.session, null);
-          }
-        }
+    // Background hydrate on mount + periodic refresh while online & visible
+    void syncFromServer(true);
+    const pollTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && navigator.onLine) {
+        void syncFromServer(false);
       }
-      let latestChildrenSnapshot: Child[] | null = null;
-      const activeUsersRef = authoritativeUsersSnapshot || sanitizeUsersList(readStorage<User[]>(STORAGE_KEYS.users, SEED_USERS));
-      if (Array.isArray(srvChildren) && (srvChildren.length > 0 || !pendingQueue.some((q) => q.path.startsWith('/children')))) {
-        const normalized = filterConnectedChildren(
-          sanitizeChildrenList(srvChildren.map(normalizeServerChild)),
-          activeUsersRef
-        );
-        latestChildrenSnapshot = normalized;
-        setChildrenList(normalized);
-        writeStorage(STORAGE_KEYS.children, normalized);
-      }
-      if (Array.isArray(srvAnns) && (srvAnns.length > 0 || !pendingQueue.some((q) => q.path.startsWith('/announcements')))) {
-        const cleanedAnns = sanitizeAnnouncementsList(srvAnns);
-        setAnnouncements(cleanedAnns);
-        writeStorage(STORAGE_KEYS.announcements, cleanedAnns);
-      }
-      if (Array.isArray(srvReports) && srvReports.length > 0) {
-        setReports(srvReports);
-        writeStorage(STORAGE_KEYS.reports, srvReports);
-      }
-      if (Array.isArray(srvCorrections)) {
-        setCorrectionRequests(srvCorrections);
-        writeStorage(STORAGE_KEYS.corrections, srvCorrections);
-      }
-      if (Array.isArray(srvAudit)) {
-        setAuditLogs(srvAudit);
-        writeStorage(STORAGE_KEYS.auditLogs, srvAudit);
-      }
-      if (Array.isArray(srvModules) && srvModules.length > 0) {
-        const cleanedMods = sanitizeModulesList(srvModules);
-        setModules(cleanedMods);
-        writeStorage(STORAGE_KEYS.modules, cleanedMods);
-      }
-      if (Array.isArray(srvActivityLogs) && srvActivityLogs.length > 0) {
-        setActivityLogs(srvActivityLogs);
-        writeStorage(STORAGE_KEYS.activityLogs, srvActivityLogs);
-      }
-      if (Array.isArray(srvBarangays) && srvBarangays.length > 0) {
-        const normalizedBrgys = srvBarangays.map((b) => ({
-          ...b,
-          name: normalizeBarangayName(b.name),
-          municipality: b.municipality || 'Calabanga, Camarines Sur',
-          zoneCount: b.zoneCount || 7,
-        }));
-        setBarangays(normalizedBrgys);
-        writeStorage(STORAGE_KEYS.barangays, normalizedBrgys);
-      }
-      if (Array.isArray(srvGroups) && srvGroups.length > 0) {
-        const refChildren = latestChildrenSnapshot || sanitizeChildrenList(readStorage<Child[]>(STORAGE_KEYS.children, SEED_CHILDREN));
-        const sanitizedGroups = withDynamicGroupAges(
-          filterConnectedGroups(sanitizeParentGroupsList(srvGroups), activeUsersRef),
-          refChildren
-        );
-        setParentGroups(sanitizedGroups);
-        writeStorage(STORAGE_KEYS.groups, sanitizedGroups);
-      }
-    })();
+    }, 25000);
 
     return () => {
+      isDisposed = true;
+      window.clearInterval(pollTimer);
       window.removeEventListener('beforeinstallprompt', onBeforeInstall);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       unsub();
     };
   }, [showToast]);
