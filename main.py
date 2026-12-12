@@ -785,8 +785,11 @@ async def get_reports():
 
 @app.post("/api/reports")
 async def submit_report(report: Dict[str, Any]):
+    report_code = str(report.get("reportId") or report.get("report_code") or f"REP-{os.urandom(3).hex().upper()}")
+    report_id = str(report.get("id") or report_code)
     payload = {
-        "report_code": report.get("reportId") or report.get("report_code") or f"REP-{os.urandom(3).hex().upper()}",
+        "id": report_id,
+        "report_code": report_code,
         "barangay": report.get("barangay", "Barangay Manguiring"),
         "chw_name": report.get("chwName") or report.get("chw_name") or "BHW Lead",
         "submitted_date": report.get("submittedDate") or report.get("submitted_date") or "2026-09-12",
@@ -801,28 +804,42 @@ async def submit_report(report: Dict[str, Any]):
         "notes": report.get("notes", "")
     }
 
+    sb_row: Optional[Dict[str, Any]] = None
     if is_supabase_configured():
         try:
-            url = f"{SUPABASE_URL}/rest/v1/monthly_reports"
+            url = f"{SUPABASE_URL}/rest/v1/monthly_reports?on_conflict=id"
+            headers = {**get_supabase_headers(), "Prefer": "resolution=merge-duplicates,return=representation"}
             async with httpx.AsyncClient(timeout=10.0) as client:
-                resp = await client.post(url, json=[payload], headers=get_supabase_headers())
+                resp = await client.post(url, json=[_clean_sb_dates(payload)], headers=headers)
                 if resp.status_code in [200, 201]:
                     data = resp.json()
-                    return data[0] if isinstance(data, list) and data else payload
+                    if isinstance(data, list) and data:
+                        sb_row = data[0]
+                else:
+                    print("Supabase submit report status:", resp.status_code, resp.text)
         except Exception as e:
             print("Supabase submit report error:", e)
 
     # Report period, child group and overdue follow-ups (Thesis AD 3.2.2) are kept
     # in the local store; the Supabase monthly_reports table has no such columns.
     extras = {
+        "reportId": report_code,
         "report_period": report.get("reportPeriod") or report.get("report_period") or "",
         "child_group": report.get("childGroup") or report.get("child_group") or "",
         "overdue_follow_ups": int(report.get("overdueFollowUps") or report.get("overdue_follow_ups") or 0),
     }
+    full_record = {**payload, **extras}
     db = get_local_db()
-    db.setdefault("monthly_reports", []).insert(0, {**payload, **extras})
+    existing_reports = [
+        r for r in db.setdefault("monthly_reports", [])
+        if str(r.get("id")) != report_id and str(r.get("report_code")) != report_code
+    ]
+    existing_reports.insert(0, full_record)
+    db["monthly_reports"] = existing_reports
     save_local_db(db)
-    return {**payload, **extras}
+    if sb_row is not None:
+        return {**full_record, **sb_row}
+    return full_record
 
 @app.put("/api/reports/{report_id}")
 async def update_report(report_id: str, report: Dict[str, Any]):
@@ -957,10 +974,23 @@ async def create_announcement(ann: Dict[str, Any]):
                 "delivery_mode": payload["deliveryMode"],
                 "relayed_barangays": payload["relayedBarangays"],
                 "pinned": payload["pinned"],
+                "status": payload["status"],
             })
-            url = f"{SUPABASE_URL}/rest/v1/announcements"
+            url = f"{SUPABASE_URL}/rest/v1/announcements?on_conflict=id"
+            headers = {**get_supabase_headers(), "Prefer": "resolution=merge-duplicates,return=representation"}
             async with httpx.AsyncClient(timeout=10.0) as client:
-                resp = await client.post(url, json=[sb_payload], headers=get_supabase_headers())
+                resp = await client.post(url, json=[sb_payload], headers=headers)
+                if resp.status_code == 400:
+                    core_payload = _clean_sb_dates({
+                        "id": payload["id"],
+                        "title": payload["title"],
+                        "content": payload["content"],
+                        "category": payload["category"],
+                        "barangay": payload["barangay"],
+                        "event_date": payload["eventDate"] or None,
+                        "status": payload["status"],
+                    })
+                    resp = await client.post(url, json=[core_payload], headers=headers)
                 if resp.status_code in [200, 201]:
                     data = resp.json()
                     if isinstance(data, list) and data:
@@ -1056,10 +1086,16 @@ async def update_announcement(ann_id: str, ann: Dict[str, Any]):
 @app.put("/api/announcements/{ann_id}/relay")
 async def relay_announcement(ann_id: str, body: Dict[str, Any]):
     db = get_local_db()
-    anns = db.get("announcements", [])
+    anns = db.setdefault("announcements", [])
     target = next((a for a in anns if str(a.get("id")) == str(ann_id)), None)
-    if not target:
-        raise HTTPException(status_code=404, detail="Announcement not found.")
+    if target is None:
+        target = {
+            "id": ann_id,
+            "title": body.get("title") or "Community Announcement",
+            "barangay": _norm_brgy(body.get("barangay") or "Barangay Manguring"),
+            "status": "pending",
+        }
+        anns.insert(0, target)
     relayed_by = body.get("relayedBy") or "Health Worker"
     relayed_at = body.get("relayedAt") or ""
     relay_note = body.get("relayNote") or ""
@@ -1085,18 +1121,31 @@ async def relay_announcement(ann_id: str, body: Dict[str, Any]):
     if is_supabase_configured():
         try:
             url = f"{SUPABASE_URL}/rest/v1/announcements?id=eq.{ann_id}"
+            relay_patch = {
+                "status": target.get("status", "relayed"),
+                "relayed_by": relayed_by,
+                "relayed_at": relayed_at,
+                "relay_note": relay_note,
+                "relayed_barangays": relayed_map,
+            }
             async with httpx.AsyncClient(timeout=10.0) as client:
-                await client.patch(
+                resp = await client.patch(
                     url,
-                    json={
-                        "status": target.get("status", "relayed"),
-                        "relayed_by": relayed_by,
-                        "relayed_at": relayed_at,
-                        "relay_note": relay_note,
-                        "relayed_barangays": relayed_map,
-                    },
+                    json=relay_patch,
                     headers=get_supabase_headers(),
                 )
+                if resp.status_code == 200 and isinstance(resp.json(), list) and len(resp.json()) == 0:
+                    upsert_headers = {**get_supabase_headers(), "Prefer": "resolution=merge-duplicates,return=representation"}
+                    await client.post(
+                        f"{SUPABASE_URL}/rest/v1/announcements?on_conflict=id",
+                        json=[{
+                            "id": ann_id,
+                            "title": target.get("title") or "Community Announcement",
+                            "barangay": target.get("barangay") or barangay,
+                            **relay_patch,
+                        }],
+                        headers=upsert_headers,
+                    )
         except Exception as e:
             print("Supabase relay announcement error:", e)
 
